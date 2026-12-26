@@ -52,3 +52,13 @@ El comando regenera `public/models/f22-raptor-game-ready.glb`.
 npm run dev
 ```
 Atajos de teclado en el visor: `1` Frente · `2` Lado · `3` Arriba · `4` 3/4 · `5` Cuadrícula de 4 vistas · `Espacio` Pausar/reproducir animación · `H` Ocultar/mostrar controles.
+
+## Licencia de los assets
+
+Los modelos 3D, archivos GLB, animaciones, materiales y texturas originales creados por **whiteh-hash** se ofrecen gratuitamente bajo **Creative Commons Atribución-NoComercial 4.0 Internacional (CC BY-NC 4.0)**.
+
+- Puedes usarlos y modificarlos en proyectos gratuitos, siempre dando crédito al creador.
+- No está permitido venderlos ni utilizarlos comercialmente bajo esta licencia.
+- Atribución requerida: **whiteh-hash** · [Repositorio](https://github.com/whiteh-hash/Asset-on-geminis-science) · [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/).
+
+Consulta [LICENSE-ASSETS.md](LICENSE-ASSETS.md) para conocer el alcance, las condiciones y las excepciones. Esta licencia cubre únicamente los assets originales sobre los que el creador tenga derechos suficientes; no concede derechos sobre marcas, diseños ni materiales de terceros. El código fuente y las herramientas del repositorio no quedan cubiertos automáticamente.

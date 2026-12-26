@@ -50,6 +50,35 @@
       "price": null,
       "licenceStatus": "pending-verification",
       "published": false
+    },
+    {
+      "id": "ah64e-apache-realtime",
+      "slug": "ah64e-apache",
+      "name": "AH-64E Apache Guardian",
+      "category": "Aircraft",
+      "summary": "Attack helicopter 3D asset with tandem cockpit interior, transparent canopy glass, articulated rotors, Longbow radar, TADS/PNVS optics, M230 30mm gun, Hellfire/Hydra stores, embedded PBR PNG maps, and 6 embedded GLB animations.",
+      "formats": ["GLB"],
+      "download": "/models/ah64e-apache.glb",
+      "triangleCount": 102905,
+      "dimensionsMeters": {
+        "length": 17.27,
+        "rotorDiameter": 14.67,
+        "height": 4.83
+      },
+      "materials": ["PBR"],
+      "textures": "Embedded PNG maps (5)",
+      "animations": [
+        "Rotor_Idle",
+        "Rotor_Start",
+        "Rotor_Flight",
+        "Cannon_Track",
+        "Cockpit_Doors",
+        "Landing_Gear"
+      ],
+      "compatibility": ["Blender", "Godot", "Unity", "Unreal Engine", "Three.js"],
+      "price": null,
+      "licenceStatus": "pending-verification",
+      "published": false
     }
   ]
 }

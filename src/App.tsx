@@ -1,14 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AbramsControlDock } from './components/AbramsControlDock';
 import { AbramsViewport, type AbramsCameraPreset, type AbramsViewportHandle } from './components/AbramsViewport';
+import { ApacheControlDock } from './components/ApacheControlDock';
+import { ApacheViewport, type ApacheCameraPreset, type ApacheViewportHandle } from './components/ApacheViewport';
 import { ControlDock } from './components/ControlDock';
 import { F22Viewport, type CameraPreset, type F22ViewportHandle, type LightingTheme } from './components/F22Viewport';
 import type { AbramsModelStats } from './model/abrams/buildAbrams';
 import type { AbramsAnimationId } from './model/abrams/abramsAnimations';
+import type { ApacheModelStats } from './model/apache/buildApache';
+import type { ApacheAnimationId } from './model/apache/apacheAnimations';
 import type { F22ModelStats } from './model/buildF22';
 import type { F22AnimationId } from './model/f22Animations';
 
-type ActiveAsset = 'abrams' | 'f22';
+type ActiveAsset = 'apache' | 'abrams' | 'f22';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -16,16 +20,22 @@ function formatBytes(bytes: number): string {
 }
 
 export default function App() {
+  const apacheRef = useRef<ApacheViewportHandle | null>(null);
   const abramsRef = useRef<AbramsViewportHandle | null>(null);
   const f22Ref = useRef<F22ViewportHandle | null>(null);
 
-  const [asset, setAsset] = useState<ActiveAsset>('abrams');
-  const [lighting, setLighting] = useState<LightingTheme>('hangarDark');
+  const [asset, setAsset] = useState<ActiveAsset>('apache');
+  const [lighting, setLighting] = useState<LightingTheme>('studioLight');
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [wireframe, setWireframe] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
   const [notice, setNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  // AH-64E Apache Guardian state
+  const [apachePreset, setApachePreset] = useState<ApacheCameraPreset>('threeQuarter');
+  const [apacheAnim, setApacheAnim] = useState<ApacheAnimationId>('Rotor_Idle');
+  const [apacheStats, setApacheStats] = useState<ApacheModelStats | null>(null);
 
   // M1 Abrams state
   const [abramsPreset, setAbramsPreset] = useState<AbramsCameraPreset>('threeQuarter');
@@ -49,6 +59,12 @@ export default function App() {
       } else if (e.key === ' ') {
         e.preventDefault();
         setIsPlaying((prev) => !prev);
+      } else if (asset === 'apache') {
+        if (e.key === '1') setApachePreset('front');
+        else if (e.key === '2') setApachePreset('side');
+        else if (e.key === '3') setApachePreset('top');
+        else if (e.key === '4') setApachePreset('threeQuarter');
+        else if (e.key === '5') setApachePreset('quad');
       } else if (asset === 'abrams') {
         if (e.key === '1') setAbramsPreset('front');
         else if (e.key === '2') setAbramsPreset('side');
@@ -73,6 +89,15 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [notice]);
 
+  const handleApacheAnimChange = useCallback((id: ApacheAnimationId) => {
+    setApacheAnim(id);
+    if (id !== 'none') setIsPlaying(true);
+    if (id === 'Cockpit_Doors') setApachePreset('cockpit');
+    else if (id === 'Cannon_Track') setApachePreset('sensors');
+    else if (id === 'Rotor_Idle' || id === 'Rotor_Start' || id === 'Rotor_Flight') setApachePreset('threeQuarter');
+    else if (id === 'Landing_Gear') setApachePreset('side');
+  }, []);
+
   const handleAbramsAnimChange = useCallback((id: AbramsAnimationId) => {
     setAbramsAnim(id);
     if (id !== 'none') setIsPlaying(true);
@@ -95,51 +120,55 @@ export default function App() {
     setter((v) => !v);
   }, []);
 
-  const handleExportAbrams = useCallback(async () => {
-    if (!abramsRef.current || exporting) return;
-    setExporting(true);
-    try {
-      const { bytes, filename } = await abramsRef.current.exportGLB();
-      const triText = abramsStats ? ` · ${abramsStats.triangles.toLocaleString('es-ES')} triángulos · 6 animaciones` : '';
-      setNotice({ text: `Exportado ${filename} (${formatBytes(bytes)}${triText})` });
-    } catch (err) {
-      setNotice({
-        text: err instanceof Error ? err.message : 'No se pudo exportar el archivo GLB.',
-        isError: true,
-      });
-    } finally {
-      setExporting(false);
-    }
-  }, [exporting, abramsStats]);
-
-  const handleExportF22 = useCallback(async () => {
-    if (!f22Ref.current || exporting) return;
-    setExporting(true);
-    try {
-      const { bytes, filename } = await f22Ref.current.exportGLB();
-      const triText = f22Stats ? ` · ${f22Stats.triangles.toLocaleString('es-ES')} triángulos · 6 animaciones` : '';
-      setNotice({ text: `Exportado ${filename} (${formatBytes(bytes)}${triText})` });
-    } catch (err) {
-      setNotice({
-        text: err instanceof Error ? err.message : 'No se pudo exportar el archivo GLB.',
-        isError: true,
-      });
-    } finally {
-      setExporting(false);
-    }
-  }, [exporting, f22Stats]);
+  const runExport = useCallback(
+    async (fn: () => Promise<{ bytes: number; filename: string }>, tris?: number) => {
+      if (exporting) return;
+      setExporting(true);
+      try {
+        const { bytes, filename } = await fn();
+        const triText = tris ? ` · ${tris.toLocaleString('es-ES')} triángulos · 6 animaciones` : '';
+        setNotice({ text: `Exportado ${filename} (${formatBytes(bytes)}${triText})` });
+      } catch (err) {
+        setNotice({
+          text: err instanceof Error ? err.message : 'No se pudo exportar el archivo GLB.',
+          isError: true,
+        });
+      } finally {
+        setExporting(false);
+      }
+    },
+    [exporting],
+  );
 
   const isLight = lighting === 'studioLight';
-  const activeStats = asset === 'abrams' ? abramsStats : f22Stats;
+  const activeStats = asset === 'apache' ? apacheStats : asset === 'abrams' ? abramsStats : f22Stats;
+  const activeTitle = asset === 'apache' ? 'AH-64E Apache Guardian' : asset === 'abrams' ? 'M1 Abrams' : 'F-22 Raptor';
+  const activeMaterialLabel =
+    asset === 'apache'
+      ? 'PBR verde oliva'
+      : asset === 'abrams'
+        ? 'PBR blindaje arena'
+        : 'PBR mate dos tonos';
 
   return (
     <main
       className={`relative h-screen w-screen overflow-hidden transition-colors duration-200 ${
-        isLight ? 'bg-[#dce2ea] text-[#111827]' : 'bg-[#161b22] text-[#f1f5f9]'
+        isLight ? 'bg-[#dbe1e8] text-[#111827]' : 'bg-[#161b22] text-[#f1f5f9]'
       }`}
     >
       {/* Active 3D Viewport */}
-      {asset === 'abrams' ? (
+      {asset === 'apache' ? (
+        <ApacheViewport
+          ref={apacheRef}
+          preset={apachePreset}
+          lighting={lighting}
+          activeAnimation={apacheAnim}
+          isPlaying={isPlaying}
+          wireframe={wireframe}
+          onStatsReady={setApacheStats}
+          onWebGLError={(msg) => setNotice({ text: msg, isError: true })}
+        />
+      ) : asset === 'abrams' ? (
         <AbramsViewport
           ref={abramsRef}
           preset={abramsPreset}
@@ -173,7 +202,7 @@ export default function App() {
           className="text-2xl font-bold leading-none tracking-tight sm:text-3xl"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          {asset === 'abrams' ? 'M1 Abrams' : 'F-22 Raptor'}
+          {activeTitle}
         </h1>
         <p
           className={`flex flex-wrap items-center gap-x-2 text-xs tabular-nums ${
@@ -188,7 +217,7 @@ export default function App() {
           <span aria-hidden="true">·</span>
           <span>Escala 1:1</span>
           <span aria-hidden="true">·</span>
-          <span>{asset === 'abrams' ? 'PBR blindaje arena' : 'PBR mate dos tonos'}</span>
+          <span>{activeMaterialLabel}</span>
         </p>
       </header>
 
@@ -201,6 +230,21 @@ export default function App() {
             : 'border-white/12 bg-[#1a2029]/95 text-[#cbd5e1]'
         }`}
       >
+        <button
+          type="button"
+          onClick={() => setAsset('apache')}
+          className={`whitespace-nowrap rounded-md px-2.5 py-1 transition-colors ${
+            asset === 'apache'
+              ? isLight
+                ? 'bg-[#465138] text-white'
+                : 'bg-[#8ea16a] text-[#111827]'
+              : isLight
+                ? 'hover:bg-[#111827]/8'
+                : 'hover:bg-white/10'
+          }`}
+        >
+          AH-64E Apache
+        </button>
         <button
           type="button"
           onClick={() => setAsset('abrams')}
@@ -249,8 +293,26 @@ export default function App() {
         </div>
       )}
 
-      {/* Model-specific collapsible bottom dock */}
-      {asset === 'abrams' ? (
+      {/* Active collapsible bottom dock */}
+      {asset === 'apache' ? (
+        <ApacheControlDock
+          preset={apachePreset}
+          onPresetChange={setApachePreset}
+          lighting={lighting}
+          onToggleLighting={() => setLighting((l) => (l === 'studioLight' ? 'hangarDark' : 'studioLight'))}
+          activeAnimation={apacheAnim}
+          onAnimationChange={handleApacheAnimChange}
+          isPlaying={isPlaying}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          wireframe={wireframe}
+          onToggleWireframe={() => setWireframe((v) => !v)}
+          collapsed={dockCollapsed}
+          onToggleCollapse={() => setDockCollapsed((v) => !v)}
+          exporting={exporting}
+          onExportGLB={() => apacheRef.current && runExport(apacheRef.current.exportGLB, apacheStats?.triangles)}
+          onResetCamera={() => apacheRef.current?.resetCamera()}
+        />
+      ) : asset === 'abrams' ? (
         <AbramsControlDock
           preset={abramsPreset}
           onPresetChange={setAbramsPreset}
@@ -265,7 +327,7 @@ export default function App() {
           collapsed={dockCollapsed}
           onToggleCollapse={() => setDockCollapsed((v) => !v)}
           exporting={exporting}
-          onExportGLB={handleExportAbrams}
+          onExportGLB={() => abramsRef.current && runExport(abramsRef.current.exportGLB, abramsStats?.triangles)}
           onResetCamera={() => abramsRef.current?.resetCamera()}
         />
       ) : (
@@ -291,7 +353,7 @@ export default function App() {
           collapsed={dockCollapsed}
           onToggleCollapse={() => setDockCollapsed((v) => !v)}
           exporting={exporting}
-          onExportGLB={handleExportF22}
+          onExportGLB={() => f22Ref.current && runExport(f22Ref.current.exportGLB, f22Stats?.triangles)}
           onResetCamera={() => f22Ref.current?.resetCamera()}
         />
       )}

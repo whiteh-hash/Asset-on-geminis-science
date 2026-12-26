@@ -1,0 +1,31 @@
+name: Store quality checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Build preview application
+        run: npm run build
+      - name: Regenerate and sanitize GLB
+        run: npm run export:glb
+      - name: Validate GLB header
+        run: |
+          node --input-type=module -e "import fs from 'node:fs'; const b=fs.readFileSync('public/models/f22-raptor-game-ready.glb'); if(b.readUInt32LE(0)!==0x46546c67 || b.readUInt32LE(4)!==2 || b.readUInt32LE(8)!==b.length) process.exit(1); console.log('GLB 2.0 valid:', b.length, 'bytes');"

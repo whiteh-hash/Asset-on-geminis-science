@@ -1,60 +1,54 @@
-# VertexForge Assets
+# F-22 Raptor — Modelo 3D PBR para videojuegos (GLB)
 
-**Production-ready 3D assets for games, simulations and real-time experiences.**
+Modelo 3D procedural de un caza furtivo tipo **F-22 Raptor** listo para motores de videojuegos (Three.js, Unity, Unreal Engine, Godot, Blender) e incluye el visor interactivo web para inspección y exportación.
 
-VertexForge Assets is a growing digital asset catalogue focused on clean geometry, practical formats and interactive product previews. The repository currently includes an aircraft asset and its browser-based inspection viewer.
+## Archivo listo para GitHub
 
-## Featured asset
+- **`public/models/f22-raptor-game-ready.glb`** — Archivo binario glTF 2.0 (`.glb`) con materiales PBR y texturas PNG embebidas directamente.
 
-### F-22 Raptor — Real-time 3D aircraft
+## Especificaciones del modelo
 
-- **Download:** [F-22 Raptor GLB](public/models/f22-raptor-game-ready.glb)
-- **Format:** Binary glTF 2.0 (.glb)
-- **Geometry:** 72,364 triangles
-- **Scale:** 1:1 metres (approx. 18.9 m long; 13.56 m wingspan)
-- **Materials:** PBR with embedded PNG texture maps
-- **Compatible with:** Blender, Godot, Unity, Unreal Engine and Three.js
+| Propiedad | Valor |
+| --- | --- |
+| Triángulos | **72.364** (rango objetivo: 60.000–80.000) |
+| Escala | Real 1:1 (metros) · Largo ~18,9 m · Envergadura ~13,56 m |
+| Orientación | `+Z` morro · `-Z` cola · `+Y` arriba · `+X` estribor |
+| Simetría | *Mirror* geométrico real con inversión de normales (`winding`-safe) |
+| Formato | glTF 2.0 binario (`.glb`) con texturas PBR embebidas |
 
-The model includes the airframe, cockpit interior, control surfaces, intakes, exhaust nozzles, landing gear and internal bays. The interactive viewer supports camera presets, lighting changes, component inspection and GLB export.
+### Geometría incluida
+- Fuselaje continuo y facetado (*loft*) con radomo dieléctrico afilado y quiebre *chine*.
+- Alas en diamante de perfil supercrítico fino con filetes de encastre integrados y luces de navegación en puntas.
+- Dos derivas verticales inclinadas 28° hacia fuera y dos estabilizadores horizontales móviles con ejes de titanio.
+- Cabina de burbuja dorada (ITO) con hueco interior, asiento eyectable ACES II, palanca HOTAS, pantallas MFD y HUD.
+- Dos tomas de aire *caret* huecas con conducto S-duct interior y álabes de compresor.
+- Dos toberas planas 2D con pétalos de empuje vectorial, bordes en diente de sierra, aros de postcombustión e interior hueco.
+- Compuertas, bahías de armas con misiles (AIM-120 / AIM-9X), compuerta dorsal de repostaje, líneas de panel y tren de aterrizaje retráctil.
 
-## Preview and development
+### Animaciones embebidas en el GLB (6 clips)
+- `Vuelo` (4,0 s): alabeo, cabeceo suave, trim de estabilizadores y respiración de toberas.
+- `Maniobra` (6,0 s): viraje y cabeceo sincronizados con estabilizadores móviles y vectorización 2D.
+- `Ciclo_Cabina` (3,6 s): apertura y cierre suave de la cúpula dorada.
+- `Ciclo_Bahias` (4,6 s): apertura/cierre de compuertas ventrales bi-plegables y bahías laterales.
+- `Ciclo_Tren` (5,2 s): secuencia realista compuertas → extensión de tren → bloqueo → retracción.
+- `Toberas_Vector` (3,2 s): ciclo de empuje vectorial en las dos toberas planas 2D.
 
-Requirements: Node.js 20.19+ or 22.12+.
+### Materiales PBR embebidos
+- Pintura furtiva gris mate en dos tonos (`Stealth_RAM_TwoTone_Fuselage` / `Wing`) con cintas RAM en diente de sierra, desgaste leve (*noise*), mapa de rugosidad/metalicidad (`metallicRoughnessTexture`) y mapa de normales (`normalTexture`).
+- Titanio e inconel quemado por gradiente térmico en toberas (`Burned_Titanium_Nozzle_Outer` / `Inner`).
+- Cristal dorado iridiscente en cabina (`Golden_ITO_Canopy_Glass`).
 
+## Uso rápido
+
+### Regenerar el `.glb` desde código
 ```bash
 npm install
-npm run dev
-```
-
-Create a production build:
-
-```bash
-npm run build
-```
-
-Regenerate and clean the GLB export:
-
-```bash
 npm run export:glb
 ```
+El comando regenera `public/models/f22-raptor-game-ready.glb`.
 
-## Catalogue structure
-
-- `public/models/` — downloadable 3D assets.
-- `public/catalog.json` — public catalogue data used by the future storefront.
-- `src/` — interactive preview application and model construction code.
-- `scripts/` — asset export and file-cleanup utilities.
-
-## Asset standards
-
-Each listing should document its supported formats, triangle count, dimensions, texture maps, material setup, compatibility, preview media and licence terms. Product availability and licence status must be verified before an asset is offered for commercial distribution.
-
-## Licensing
-
-The repository does not currently declare a commercial redistribution licence for the featured aircraft asset. Do not sell, sublicense or redistribute it commercially until the asset's ownership and applicable rights have been verified and an explicit licence has been published.
-
-Third-party trademarks and product names are used only to identify the subject represented by the asset. This project is independent and is not affiliated with or endorsed by their respective owners.
-
-## Storefront status
-
-This repository is being prepared as the foundation for the VertexForge Assets storefront. Product discovery, checkout, customer accounts, order delivery and seller administration are not yet implemented.
+### Ejecutar el visor 3D interactivo
+```bash
+npm run dev
+```
+Atajos de teclado en el visor: `1` Frente · `2` Lado · `3` Arriba · `4` 3/4 · `5` Cuadrícula de 4 vistas · `Espacio` Pausar/reproducir animación · `H` Ocultar/mostrar controles.

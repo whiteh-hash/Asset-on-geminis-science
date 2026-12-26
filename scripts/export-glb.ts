@@ -4,6 +4,7 @@ import zlib from 'node:zlib';
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildF22Airframe } from '../src/model/f22Airframe.ts';
+import { buildF22AnimationClips } from '../src/model/f22Animations.ts';
 import { buildF22Details } from '../src/model/f22Details.ts';
 import { countObjectTriangles } from '../src/model/geometryUtils.ts';
 
@@ -645,13 +646,14 @@ async function main() {
 
   const stats = countObjectTriangles(root);
 
+  const clips = buildF22AnimationClips();
   const exporter = new GLTFExporter();
   const rawBuffer = await new Promise<ArrayBuffer>((resolve, reject) => {
     exporter.parse(
       root,
       (res) => (res instanceof ArrayBuffer ? resolve(res) : reject(new Error('Expected binary GLB ArrayBuffer'))),
       (err) => reject(err),
-      { binary: true, onlyVisible: false },
+      { binary: true, onlyVisible: false, animations: clips },
     );
   });
 
@@ -660,7 +662,7 @@ async function main() {
 
   const mb = (finalGLB.length / (1024 * 1024)).toFixed(2);
   console.log(
-    `GLB exported: ${outFile}\n  Size: ${mb} MB (${finalGLB.length} bytes)\n  Triangles: ${stats.triangles}\n  Vertices: ${stats.vertices}\n  Meshes: ${stats.meshes}`,
+    `GLB exported: ${outFile}\n  Size: ${mb} MB (${finalGLB.length} bytes)\n  Triangles: ${stats.triangles}\n  Vertices: ${stats.vertices}\n  Meshes: ${stats.meshes}\n  Animations: ${clips.length} (${clips.map((c) => c.name).join(', ')})`,
   );
 }
 

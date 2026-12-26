@@ -365,8 +365,11 @@ function buildFlatNozzles(mats: DetailMaterials): {
       return pGrp;
     };
 
+    const sideSuffix = side === 1 ? 'R' : 'L';
     const topPad = buildPaddle(true);
+    topPad.name = `Nozzle_Paddle_Top_${sideSuffix}`;
     const botPad = buildPaddle(false);
+    botPad.name = `Nozzle_Paddle_Bot_${sideSuffix}`;
     paddlesTop.push(topPad);
     paddlesBot.push(botPad);
     nz.add(topPad, botPad);
@@ -406,6 +409,7 @@ function buildFlatNozzles(mats: DetailMaterials): {
     glowDisc.rotation.y = Math.PI;
     glowDisc.scale.set(1.25, 0.68, 1);
     glowDisc.position.set(0, 0, coreZ - 0.32);
+    glowDisc.name = `Afterburner_Glow_${side === 1 ? 'R' : 'L'}`;
     glowDisc.visible = false;
     glowMeshes.push(glowDisc);
     nz.add(glowDisc);
@@ -763,19 +767,25 @@ function buildBaysHatchesAndAntennas(mats: DetailMaterials): {
 
   // Bi-fold outer + inner hinged pairs matching real F-22 main weapons bay doors
   const mainDoorR1 = buildMainDoor(0.92, 0.46, true);
+  mainDoorR1.name = 'Main_Bay_Door_R1';
   const mainDoorR2 = buildMainDoor(0.01, 0.46, false);
+  mainDoorR2.name = 'Main_Bay_Door_R2';
   const mainDoorL1 = buildMainDoor(-0.92, 0.46, false);
+  mainDoorL1.name = 'Main_Bay_Door_L1';
   const mainDoorL2 = buildMainDoor(-0.01, 0.46, true);
+  mainDoorL2.name = 'Main_Bay_Door_L2';
   group.add(mainDoorR1, mainDoorR2, mainDoorL1, mainDoorL2);
 
   // Cheek side weapon bay doors
   const sideBayDoorR = new THREE.Group();
+  sideBayDoorR.name = 'Side_Bay_Door_R';
   sideBayDoorR.position.set(1.68, -0.02, -0.35);
   const sdr = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.36, 2.85), mats.fuselage);
   sdr.position.y = -0.18;
   sideBayDoorR.add(sdr);
 
   const sideBayDoorL = new THREE.Group();
+  sideBayDoorL.name = 'Side_Bay_Door_L';
   sideBayDoorL.position.set(-1.68, -0.02, -0.35);
   const sdl = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.36, 2.85), mats.fuselage);
   sdl.position.y = -0.18;
@@ -824,6 +834,7 @@ function buildLandingGear(mats: DetailMaterials): {
 
   // ---- Nose Gear (dual wheel strut grounded exactly at F22.gearGroundY = -2.28) ----
   const noseGearPivot = new THREE.Group();
+  noseGearPivot.name = 'Nose_Gear_Pivot';
   noseGearPivot.position.set(0, -0.52, 4.95);
   const nStrutLen = Math.abs(F22.gearGroundY - -0.52) - 0.24; // 1.52m
   const nOleo = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.048, nStrutLen, 14), mats.wheelRim);
@@ -847,11 +858,13 @@ function buildLandingGear(mats: DetailMaterials): {
 
   // Nose gear bay doors
   const noseGearDoorR = new THREE.Group();
+  noseGearDoorR.name = 'Nose_Gear_Door_R';
   noseGearDoorR.position.set(0.28, -0.56, 4.95);
   const ndr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.028, 1.38), mats.fuselage);
   ndr.position.x = -0.14;
   noseGearDoorR.add(ndr);
   const noseGearDoorL = new THREE.Group();
+  noseGearDoorL.name = 'Nose_Gear_Door_L';
   noseGearDoorL.position.set(-0.28, -0.56, 4.95);
   const ndl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.028, 1.38), mats.fuselage);
   ndl.position.x = 0.14;
@@ -881,16 +894,20 @@ function buildLandingGear(mats: DetailMaterials): {
   };
 
   const mainGearPivotR = buildMainStrut(1);
+  mainGearPivotR.name = 'Main_Gear_Pivot_R';
   const mainGearPivotL = buildMainStrut(-1);
+  mainGearPivotL.name = 'Main_Gear_Pivot_L';
   landingGearGroup.add(mainGearPivotR, mainGearPivotL);
 
   // Main gear bay doors
   const mainGearDoorR = new THREE.Group();
+  mainGearDoorR.name = 'Main_Gear_Door_R';
   mainGearDoorR.position.set(1.78, -0.52, -2.25);
   const mdr = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.03, 1.65), mats.fuselage);
   mdr.position.x = -0.29;
   mainGearDoorR.add(mdr);
   const mainGearDoorL = new THREE.Group();
+  mainGearDoorL.name = 'Main_Gear_Door_L';
   mainGearDoorL.position.set(-1.78, -0.52, -2.25);
   const mdl = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.03, 1.65), mats.fuselage);
   mdl.position.x = 0.29;

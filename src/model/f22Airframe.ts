@@ -611,10 +611,31 @@ export function buildF22Airframe(mats: AirframeMaterials): THREE.Group {
   airframe.add(createMirroredPair('Vertical_Tail_Tip', vTipCap, mats.wing));
   airframe.add(createMirroredPair('Vertical_Tail_Fillet', vFillet, mats.fuselage));
 
-  // 6. Twin All-Moving Horizontal Stabilators + Titanium Pivot Trunnions (mirrored)
+  // 6. Twin All-Moving Horizontal Stabilators + Titanium Pivot Trunnions (mirrored & articulated)
   const { stabGeo, tipCapGeo: sTipCap, shaftGeo } = buildStarboardStabilator();
-  airframe.add(createMirroredPair('Horizontal_Stabilator', stabGeo, mats.wing));
-  airframe.add(createMirroredPair('Stabilator_Tip', sTipCap, mats.wing));
+  const stabShaftZ = -6.78;
+  const stabPair = createMirroredPair('Horizontal_Stabilator', stabGeo, mats.wing);
+  const stabTipPair = createMirroredPair('Stabilator_Tip', sTipCap, mats.wing);
+
+  const stabPivotR = new THREE.Group();
+  stabPivotR.name = 'Stabilator_Pivot_R';
+  stabPivotR.position.set(0, F22.stabY, stabShaftZ);
+  const sMeshR = stabPair.getObjectByName('Horizontal_Stabilator_R')!;
+  const sTipR = stabTipPair.getObjectByName('Stabilator_Tip_R')!;
+  sMeshR.position.set(0, -F22.stabY, -stabShaftZ);
+  sTipR.position.set(0, -F22.stabY, -stabShaftZ);
+  stabPivotR.add(sMeshR, sTipR);
+
+  const stabPivotL = new THREE.Group();
+  stabPivotL.name = 'Stabilator_Pivot_L';
+  stabPivotL.position.set(0, F22.stabY, stabShaftZ);
+  const sMeshL = stabPair.getObjectByName('Horizontal_Stabilator_L')!;
+  const sTipL = stabTipPair.getObjectByName('Stabilator_Tip_L')!;
+  sMeshL.position.set(0, -F22.stabY, -stabShaftZ);
+  sTipL.position.set(0, -F22.stabY, -stabShaftZ);
+  stabPivotL.add(sMeshL, sTipL);
+
+  airframe.add(stabPivotR, stabPivotL);
   airframe.add(createMirroredPair('Stabilator_Pivot_Shaft', shaftGeo, mats.titanium));
 
   // 7. Physical Panel Seams & Integrated Navigation/Formation Lights

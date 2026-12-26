@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { buildF22Airframe } from './f22Airframe';
+import { buildF22AnimationClips } from './f22Animations';
 import { buildF22Details, type F22AnimatedRefs } from './f22Details';
 import { countObjectTriangles } from './geometryUtils';
 import { createF22Textures, type F22TextureSet } from './proceduralTextures';
@@ -16,6 +17,7 @@ export interface F22Assembly {
   stats: F22ModelStats;
   textures: F22TextureSet;
   refs: F22AnimatedRefs;
+  clips: THREE.AnimationClip[];
   materials: THREE.Material[];
   setWireframe: (enabled: boolean) => void;
   setAfterburner: (enabled: boolean) => void;
@@ -397,6 +399,7 @@ export function buildF22Model(maxAniso: number, isSoftwareGl: boolean): F22Assem
   };
 
   const stats = countObjectTriangles(root);
+  const clips = buildF22AnimationClips();
 
   const dispose = () => {
     root.traverse((obj) => {
@@ -413,6 +416,7 @@ export function buildF22Model(maxAniso: number, isSoftwareGl: boolean): F22Assem
     stats,
     textures,
     refs,
+    clips,
     materials: allMaterials,
     setWireframe,
     setAfterburner,
@@ -421,8 +425,12 @@ export function buildF22Model(maxAniso: number, isSoftwareGl: boolean): F22Assem
   };
 }
 
-/** Exports the live F-22 Raptor assembly to a binary .glb download using GLTFExporter. */
-export async function exportF22ToGLB(root: THREE.Group, includeAllSubAssemblies = true): Promise<{
+/** Exports the live F-22 Raptor assembly (including embedded AnimationClips) to a binary .glb download. */
+export async function exportF22ToGLB(
+  root: THREE.Group,
+  includeAllSubAssemblies = true,
+  clips: THREE.AnimationClip[] = [],
+): Promise<{
   bytes: number;
   filename: string;
 }> {
@@ -443,6 +451,7 @@ export async function exportF22ToGLB(root: THREE.Group, includeAllSubAssemblies 
       {
         binary: true,
         onlyVisible: !includeAllSubAssemblies,
+        animations: clips,
       },
     );
   });

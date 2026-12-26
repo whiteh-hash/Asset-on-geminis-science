@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RectAreaLightUniformsLib } from 'three/addons/lights/RectAreaLightUniformsLib.js';
 import { buildF22Model, exportF22ToGLB, type F22Assembly, type F22ModelStats } from '../model/buildF22';
+import type { F22AnimationId } from '../model/f22Animations';
 import { F22 } from '../model/f22Dimensions';
 
 export type CameraPreset =
@@ -28,6 +29,8 @@ export interface F22ViewportHandle {
 interface F22ViewportProps {
   preset: CameraPreset;
   lighting: LightingTheme;
+  activeAnimation: F22AnimationId;
+  isPlaying: boolean;
   canopyOpen: boolean;
   baysOpen: boolean;
   gearDown: boolean;
@@ -73,11 +76,13 @@ function detectSoftwareWebGL(): boolean {
 }
 
 export const F22Viewport = forwardRef<F22ViewportHandle, F22ViewportProps>(function F22Viewport(
-  { preset, lighting, canopyOpen, baysOpen, gearDown, afterburner, wireframe, onStatsReady, onWebGLError },
+  { preset, lighting, activeAnimation, isPlaying, canopyOpen, baysOpen, gearDown, afterburner, wireframe, onStatsReady, onWebGLError },
   ref,
 ) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const f22Ref = useRef<F22Assembly | null>(null);
+  const mixerRef = useRef<THREE.AnimationMixer | null>(null);
+  const activeActionRef = useRef<THREE.AnimationAction | null>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -85,6 +90,8 @@ export const F22Viewport = forwardRef<F22ViewportHandle, F22ViewportProps>(funct
   const stateRef = useRef({
     preset,
     lighting,
+    activeAnimation,
+    isPlaying,
     canopyOpen: canopyOpen ? 1 : 0,
     baysOpen: baysOpen ? 1 : 0,
     gearDown: gearDown ? 1 : 0,
@@ -116,7 +123,7 @@ export const F22Viewport = forwardRef<F22ViewportHandle, F22ViewportProps>(funct
   useImperativeHandle(ref, () => ({
     exportGLB: async () => {
       if (!f22Ref.current) throw new Error('El modelo 3D aún se está construyendo.');
-      return exportF22ToGLB(f22Ref.current.root, true);
+      return exportF22ToGLB(f22Ref.current.root, true, f22Ref.current.clips);
     },
     capturePNG: () => {
       const r = rendererRef.current;
@@ -256,6 +263,8 @@ export const F22Viewport = forwardRef<F22ViewportHandle, F22ViewportProps>(funct
     const f22 = buildF22Model(maxAniso, isSoftwareGl);
     scene.add(f22.root);
     f22Ref.current = f22;
+    const mixer = new THREE.AnimationMixer(f22.root);
+    mixerRef.current = mixer;
     onStatsRef.current(f22.stats);
 
     // Ground plane + soft elliptical shadow plane + subtle technical reference grid
@@ -439,26 +448,60 @@ export const F22Viewport = forwardRef<F22ViewportHandle, F22ViewportProps>(funct
         const st = stateRef.current;
         let needsMore = false;
 
-        // Exponentially damp mechanical animations (canopy, weapons bays, landing gear)
-        const dampVal = (cur: number, tgt: number, lambda: number) => {
-          const next = THREE.MathUtils.damp(cur, tgt, lambda, dt);
-          if (Math.abs(next - tgt) > 0.003) {
+        if (st.activeAnimation !== 'none') {
+          // Advance active Three.js AnimationClip smoothly
+          if (st.isPlaying) {
+            mixer.update(dt);
             needsMore = true;
-            return next;
           }
-          return tgt;
-        };
+          // Reveal internal ordnance / struts / afterburner automatically for dedicated cycles
+          f22.refs.interiorWeapons.visible = st.activeAnimation === 'Ciclo_Bahias' || st.targetBays > 0.04;
+          const gearActive = st.activeAnimation === 'Ciclo_Tren' || st.targetGear > 0.02;
+          f22.refs.noseGearPivot.visible = gearActive;
+          f22.refs.mainGearPivotL.visible = gearActive;
+          f22.refs.mainGearPivotR.visible = gearActive;
+          const burnOn =
+            st.afterburner ||
+            st.activeAnimation === 'Toberas_Vector' ||
+            st.activeAnimation === 'Maniobra';
+          f22.setAfterburner(burnOn);
+        } else {
+          // Exponentially damp aircraft back to clean level rest pose when idle
+          f22.root.position.x = THREE.MathUtils.damp(f22.root.position.x, 0, 7.0, dt);
+          f22.root.position.y = THREE.MathUtils.damp(f22.root.position.y, 0, 7.0, dt);
+          f22.root.position.z = THREE.MathUtils.damp(f22.root.position.z, 0, 7.0, dt);
+          f22.root.rotation.x = THREE.MathUtils.damp(f22.root.rotation.x, 0, 7.0, dt);
+          f22.root.rotation.y = THREE.MathUtils.damp(f22.root.rotation.y, 0, 7.0, dt);
+          f22.root.rotation.z = THREE.MathUtils.damp(f22.root.rotation.z, 0, 7.0, dt);
+          if (
+            Math.abs(f22.root.position.length()) > 0.004 ||
+            Math.abs(f22.root.rotation.x) + Math.abs(f22.root.rotation.y) + Math.abs(f22.root.rotation.z) > 0.004
+          ) {
+            needsMore = true;
+          }
 
-        st.canopyOpen = dampVal(st.canopyOpen, st.targetCanopy, 7.0);
-        st.baysOpen = dampVal(st.baysOpen, st.targetBays, 7.0);
-        st.gearDown = dampVal(st.gearDown, st.targetGear, 6.5);
+          // Exponentially damp manual mechanical toggles (canopy, weapons bays, landing gear)
+          const dampVal = (cur: number, tgt: number, lambda: number) => {
+            const next = THREE.MathUtils.damp(cur, tgt, lambda, dt);
+            if (Math.abs(next - tgt) > 0.003) {
+              needsMore = true;
+              return next;
+            }
+            return tgt;
+          };
 
-        f22.applyAnimationState({
-          canopyOpen: st.canopyOpen,
-          baysOpen: st.baysOpen,
-          gearDown: st.gearDown,
-          nozzlePitch: 0,
-        });
+          st.canopyOpen = dampVal(st.canopyOpen, st.targetCanopy, 7.0);
+          st.baysOpen = dampVal(st.baysOpen, st.targetBays, 7.0);
+          st.gearDown = dampVal(st.gearDown, st.targetGear, 6.5);
+
+          f22.applyAnimationState({
+            canopyOpen: st.canopyOpen,
+            baysOpen: st.baysOpen,
+            gearDown: st.gearDown,
+            nozzlePitch: 0,
+          });
+          f22.setAfterburner(st.afterburner);
+        }
 
         // Smoothly hide floor plane while inspecting underside so camera is unobstructed
         if (floorMesh && grid && shadowPlane) {
@@ -541,6 +584,9 @@ export const F22Viewport = forwardRef<F22ViewportHandle, F22ViewportProps>(funct
       controls.removeEventListener('start', onControlStart);
       controls.removeEventListener('change', onControlChange);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      mixer.stopAllAction();
+      mixerRef.current = null;
+      activeActionRef.current = null;
       controls.dispose();
       f22.dispose();
       envTex.dispose();
@@ -591,6 +637,51 @@ export const F22Viewport = forwardRef<F22ViewportHandle, F22ViewportProps>(funct
     f22Ref.current?.setWireframe(wireframe);
     requestRenderRef.current();
   }, [wireframe]);
+
+  // Switch active AnimationClip cleanly via AnimationMixer
+  useEffect(() => {
+    stateRef.current.activeAnimation = activeAnimation;
+    const mixer = mixerRef.current;
+    const f22 = f22Ref.current;
+    if (!mixer || !f22) return;
+
+    if (activeActionRef.current) {
+      activeActionRef.current.fadeOut(0.25);
+      activeActionRef.current = null;
+    }
+
+    if (activeAnimation === 'none') {
+      mixer.stopAllAction();
+      // Reset articulated stabilators cleanly to neutral level
+      const stabR = f22.root.getObjectByName('Stabilator_Pivot_R');
+      const stabL = f22.root.getObjectByName('Stabilator_Pivot_L');
+      if (stabR) stabR.rotation.set(0, 0, 0);
+      if (stabL) stabL.rotation.set(0, 0, 0);
+      requestRenderRef.current();
+      return;
+    }
+
+    const clip = THREE.AnimationClip.findByName(f22.clips, activeAnimation);
+    if (clip) {
+      // Clear manual poses before clip takes ownership of joints
+      f22.root.position.set(0, 0, 0);
+      f22.root.rotation.set(0, 0, 0);
+      f22.applyAnimationState({ canopyOpen: 0, baysOpen: 0, gearDown: 0, nozzlePitch: 0 });
+      const action = mixer.clipAction(clip);
+      action.reset().setLoop(THREE.LoopRepeat, Infinity).fadeIn(0.22).play();
+      action.paused = !stateRef.current.isPlaying;
+      activeActionRef.current = action;
+    }
+    requestRenderRef.current();
+  }, [activeAnimation]);
+
+  useEffect(() => {
+    stateRef.current.isPlaying = isPlaying;
+    if (activeActionRef.current) {
+      activeActionRef.current.paused = !isPlaying;
+    }
+    requestRenderRef.current();
+  }, [isPlaying]);
 
   return (
     <div className="relative h-full w-full overflow-hidden">

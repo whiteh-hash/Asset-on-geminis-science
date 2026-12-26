@@ -6,9 +6,12 @@ import {
   Grid3X3,
   Layers,
   Moon,
+  Pause,
+  Play,
   RotateCcw,
   Sun,
 } from 'lucide-react';
+import { F22_ANIMATION_LIST, type F22AnimationId } from '../model/f22Animations';
 import type { CameraPreset, LightingTheme } from './F22Viewport';
 
 interface ControlDockProps {
@@ -16,6 +19,10 @@ interface ControlDockProps {
   onPresetChange: (preset: CameraPreset) => void;
   lighting: LightingTheme;
   onToggleLighting: () => void;
+  activeAnimation: F22AnimationId;
+  onAnimationChange: (id: F22AnimationId) => void;
+  isPlaying: boolean;
+  onTogglePlay: () => void;
   canopyOpen: boolean;
   onToggleCanopy: () => void;
   baysOpen: boolean;
@@ -50,6 +57,10 @@ export function ControlDock({
   onPresetChange,
   lighting,
   onToggleLighting,
+  activeAnimation,
+  onAnimationChange,
+  isPlaying,
+  onTogglePlay,
   canopyOpen,
   onToggleCanopy,
   baysOpen,
@@ -116,7 +127,7 @@ export function ControlDock({
         <span>{collapsed ? 'Mostrar controles' : 'Ocultar controles'}</span>
       </button>
 
-      {/* Main unified horizontal dock (max-w 980px, single-line controls, zero clutter) */}
+      {/* Main unified horizontal dock (max-w 1040px, single-line controls, zero clutter) */}
       <div
         className={`pointer-events-auto flex max-w-[min(1040px,96vw)] flex-col gap-2 rounded-xl px-3 py-2.5 sm:px-4 ${dockSurface}`}
       >
@@ -170,14 +181,58 @@ export function ControlDock({
         {/* Hairline row separator */}
         <div className={`h-px w-full ${dividerColor}`} aria-hidden="true" />
 
-        {/* Row 2: Mechanical Articulations & Visual Inspection Switches */}
+        {/* Row 2: Animation Clips (GLB-embedded!) + Playback */}
+        <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
+          <div className="flex items-center gap-1 shrink-0" role="tablist" aria-label="Animaciones">
+            <span className={`mr-1 text-xs font-medium shrink-0 ${isLight ? 'text-[#64748b]' : 'text-[#94a3b8]'}`}>
+              Animación
+            </span>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeAnimation === 'none'}
+              onClick={() => onAnimationChange('none')}
+              className={`h-7 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${tabClass(activeAnimation === 'none')}`}
+            >
+              Reposo
+            </button>
+            {F22_ANIMATION_LIST.map((anim) => (
+              <button
+                key={anim.id}
+                type="button"
+                role="tab"
+                aria-selected={activeAnimation === anim.id}
+                onClick={() => onAnimationChange(anim.id)}
+                className={`h-7 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(activeAnimation === anim.id)}`}
+              >
+                {anim.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            disabled={activeAnimation === 'none'}
+            onClick={onTogglePlay}
+            aria-label={isPlaying ? 'Pausar animación' : 'Reproducir animación'}
+            className={`inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors disabled:opacity-40 ${tabClass(false)}`}
+          >
+            {isPlaying ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
+            <span>{isPlaying ? 'Pausar' : 'Reproducir'}</span>
+          </button>
+        </div>
+
+        {/* Hairline row separator */}
+        <div className={`h-px w-full ${dividerColor}`} aria-hidden="true" />
+
+        {/* Row 3: Manual Articulations & Visual Inspection Switches */}
         <div className="flex items-center justify-between gap-2 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1 shrink-0">
             <button
               type="button"
               onClick={onToggleCanopy}
               aria-pressed={canopyOpen}
-              className={`h-8 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(canopyOpen)}`}
+              className={`h-7 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(canopyOpen && activeAnimation === 'none')}`}
             >
               {canopyOpen ? 'Cerrar cabina' : 'Abrir cabina'}
             </button>
@@ -185,7 +240,7 @@ export function ControlDock({
               type="button"
               onClick={onToggleBays}
               aria-pressed={baysOpen}
-              className={`h-8 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(baysOpen)}`}
+              className={`h-7 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(baysOpen && activeAnimation === 'none')}`}
             >
               {baysOpen ? 'Cerrar bahías' : 'Abrir bahías'}
             </button>
@@ -193,7 +248,7 @@ export function ControlDock({
               type="button"
               onClick={onToggleGear}
               aria-pressed={gearDown}
-              className={`h-8 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(gearDown)}`}
+              className={`h-7 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(gearDown && activeAnimation === 'none')}`}
             >
               {gearDown ? 'Guardar tren' : 'Desplegar tren'}
             </button>
@@ -204,7 +259,7 @@ export function ControlDock({
               type="button"
               onClick={onToggleAfterburner}
               aria-pressed={afterburner}
-              className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(afterburner)}`}
+              className={`inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${toggleClass(afterburner)}`}
             >
               <Flame className="h-3.5 w-3.5" />
               <span>Toberas</span>
@@ -213,7 +268,7 @@ export function ControlDock({
               type="button"
               onClick={onToggleWireframe}
               aria-pressed={wireframe}
-              className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${tabClass(wireframe)}`}
+              className={`inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${tabClass(wireframe)}`}
             >
               <Layers className="h-3.5 w-3.5" />
               <span>Malla</span>
@@ -221,7 +276,7 @@ export function ControlDock({
             <button
               type="button"
               onClick={onToggleLighting}
-              className={`inline-flex h-8 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${tabClass(false)}`}
+              className={`inline-flex h-7 items-center gap-1 rounded-md px-2.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${tabClass(false)}`}
             >
               {isLight ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
               <span>{isLight ? 'Hangar' : 'Estudio'}</span>

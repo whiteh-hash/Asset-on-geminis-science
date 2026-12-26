@@ -1,0 +1,6 @@
+{
+  "name": "Estudio 3D F-22 Raptor",
+  "description": "Modelo 3D procedural de un caza furtivo F-22 Raptor listo para videojuegos con 60k–80k triángulos, materiales PBR, vistas múltiples y exportación GLB.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

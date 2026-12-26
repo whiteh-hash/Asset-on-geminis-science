@@ -1,0 +1,5 @@
+# Ensure binary 3D assets are never altered by Git line-ending normalization
+*.glb binary
+*.gltf text eol=lf
+*.png binary
+*.jpg binary

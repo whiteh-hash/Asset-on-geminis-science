@@ -1,11 +1,46 @@
-<div align="center">
+# F-22 Raptor — Modelo 3D PBR para videojuegos (GLB)
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Modelo 3D procedural de un caza furtivo tipo **F-22 Raptor** listo para motores de videojuegos (Three.js, Unity, Unreal Engine, Godot, Blender) e incluye el visor interactivo web para inspección y exportación.
 
-  <h1>Built with AI Studio</h2>
+## Archivo listo para GitHub
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+- **`public/models/f22-raptor-game-ready.glb`** — Archivo binario glTF 2.0 (`.glb`) con materiales PBR y texturas PNG embebidas directamente.
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Especificaciones del modelo
 
-</div>
+| Propiedad | Valor |
+| --- | --- |
+| Triángulos | **72.364** (rango objetivo: 60.000–80.000) |
+| Escala | Real 1:1 (metros) · Largo ~18,9 m · Envergadura ~13,56 m |
+| Orientación | `+Z` morro · `-Z` cola · `+Y` arriba · `+X` estribor |
+| Simetría | *Mirror* geométrico real con inversión de normales (`winding`-safe) |
+| Formato | glTF 2.0 binario (`.glb`) con texturas PBR embebidas |
+
+### Geometría incluida
+- Fuselaje continuo y facetado (*loft*) con radomo dieléctrico afilado y quiebre *chine*.
+- Alas en diamante de perfil supercrítico fino con filetes de encastre integrados y luces de navegación en puntas.
+- Dos derivas verticales inclinadas 28° hacia fuera y dos estabilizadores horizontales móviles con ejes de titanio.
+- Cabina de burbuja dorada (ITO) con hueco interior, asiento eyectable ACES II, palanca HOTAS, pantallas MFD y HUD.
+- Dos tomas de aire *caret* huecas con conducto S-duct interior y álabes de compresor.
+- Dos toberas planas 2D con pétalos de empuje vectorial, bordes en diente de sierra, aros de postcombustión e interior hueco.
+- Compuertas, bahías de armas con misiles (AIM-120 / AIM-9X), compuerta dorsal de repostaje, líneas de panel y tren de aterrizaje retráctil.
+
+### Materiales PBR embebidos
+- Pintura furtiva gris mate en dos tonos (`Stealth_RAM_TwoTone_Fuselage` / `Wing`) con cintas RAM en diente de sierra, desgaste leve (*noise*), mapa de rugosidad/metalicidad (`metallicRoughnessTexture`) y mapa de normales (`normalTexture`).
+- Titanio e inconel quemado por gradiente térmico en toberas (`Burned_Titanium_Nozzle_Outer` / `Inner`).
+- Cristal dorado iridiscente en cabina (`Golden_ITO_Canopy_Glass`).
+
+## Uso rápido
+
+### Regenerar el `.glb` desde código
+```bash
+npm install
+npm run export:glb
+```
+El comando regenera `public/models/f22-raptor-game-ready.glb`.
+
+### Ejecutar el visor 3D interactivo
+```bash
+npm run dev
+```
+Atajos de teclado en el visor: `1` Frente · `2` Lado · `3` Arriba · `4` 3/4 · `5` Cuadrícula de 4 vistas · `H` Ocultar/mostrar controles.

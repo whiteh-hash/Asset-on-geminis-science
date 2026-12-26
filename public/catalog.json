@@ -1,0 +1,26 @@
+{
+  "brand": "VertexForge Assets",
+  "currency": "USD",
+  "products": [
+    {
+      "id": "f22-raptor-realtime",
+      "slug": "f22-raptor",
+      "name": "F-22 Raptor",
+      "category": "Aircraft",
+      "summary": "Detailed real-time aircraft asset with PBR materials and an interactive preview.",
+      "formats": ["GLB"],
+      "download": "/models/f22-raptor-game-ready.glb",
+      "triangleCount": 72364,
+      "dimensionsMeters": {
+        "length": 18.9,
+        "wingspan": 13.56
+      },
+      "materials": ["PBR"],
+      "textures": "Embedded PNG maps",
+      "compatibility": ["Blender", "Godot", "Unity", "Unreal Engine", "Three.js"],
+      "price": null,
+      "licenceStatus": "pending-verification",
+      "published": false
+    }
+  ]
+}

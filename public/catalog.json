@@ -21,6 +21,35 @@
       "price": null,
       "licenceStatus": "pending-verification",
       "published": false
+    },
+    {
+      "id": "m1-abrams-realtime",
+      "slug": "m1-abrams",
+      "name": "M1 Abrams",
+      "category": "Ground Vehicles",
+      "summary": "Main battle tank 3D asset with articulated tracks, rotating turret, elevating 120mm cannon, cabin interiors, embedded PBR PNG maps, and 6 embedded GLB animations.",
+      "formats": ["GLB"],
+      "download": "/models/m1-abrams-game-ready.glb",
+      "triangleCount": 93164,
+      "dimensionsMeters": {
+        "length": 10.51,
+        "width": 3.72,
+        "height": 4.02
+      },
+      "materials": ["PBR"],
+      "textures": "Embedded PNG maps (6)",
+      "animations": [
+        "Giro_Torreta",
+        "Elevacion_Canon",
+        "Movimiento_Orugas",
+        "Ciclo_Escotillas",
+        "Suspension",
+        "Ralenti"
+      ],
+      "compatibility": ["Blender", "Godot", "Unity", "Unreal Engine", "Three.js"],
+      "price": null,
+      "licenceStatus": "pending-verification",
+      "published": false
     }
   ]
 }

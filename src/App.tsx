@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AbramsControlDock } from './components/AbramsControlDock';
+import { AbramsViewport, type AbramsCameraPreset, type AbramsViewportHandle } from './components/AbramsViewport';
 import { ControlDock } from './components/ControlDock';
 import { F22Viewport, type CameraPreset, type F22ViewportHandle, type LightingTheme } from './components/F22Viewport';
+import type { AbramsModelStats } from './model/abrams/buildAbrams';
+import type { AbramsAnimationId } from './model/abrams/abramsAnimations';
 import type { F22ModelStats } from './model/buildF22';
 import type { F22AnimationId } from './model/f22Animations';
+
+type ActiveAsset = 'abrams' | 'f22';
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
@@ -10,23 +16,31 @@ function formatBytes(bytes: number): string {
 }
 
 export default function App() {
-  const viewportRef = useRef<F22ViewportHandle | null>(null);
+  const abramsRef = useRef<AbramsViewportHandle | null>(null);
+  const f22Ref = useRef<F22ViewportHandle | null>(null);
 
-  const [preset, setPreset] = useState<CameraPreset>('threeQuarter');
-  const [lighting, setLighting] = useState<LightingTheme>('studioLight');
-  const [activeAnimation, setActiveAnimation] = useState<F22AnimationId>('Vuelo');
+  const [asset, setAsset] = useState<ActiveAsset>('abrams');
+  const [lighting, setLighting] = useState<LightingTheme>('hangarDark');
+  const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [wireframe, setWireframe] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [isPlaying, setIsPlaying] = useState(true);
+  const [notice, setNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+
+  // M1 Abrams state
+  const [abramsPreset, setAbramsPreset] = useState<AbramsCameraPreset>('threeQuarter');
+  const [abramsAnim, setAbramsAnim] = useState<AbramsAnimationId>('Ralenti');
+  const [abramsStats, setAbramsStats] = useState<AbramsModelStats | null>(null);
+
+  // F-22 Raptor state
+  const [f22Preset, setF22Preset] = useState<CameraPreset>('threeQuarter');
+  const [f22Anim, setF22Anim] = useState<F22AnimationId>('Vuelo');
   const [canopyOpen, setCanopyOpen] = useState(false);
   const [baysOpen, setBaysOpen] = useState(false);
   const [gearDown, setGearDown] = useState(false);
   const [afterburner, setAfterburner] = useState(false);
-  const [wireframe, setWireframe] = useState(false);
-  const [dockCollapsed, setDockCollapsed] = useState(false);
-  const [exporting, setExporting] = useState(false);
-  const [stats, setStats] = useState<F22ModelStats | null>(null);
-  const [notice, setNotice] = useState<{ text: string; isError?: boolean } | null>(null);
+  const [f22Stats, setF22Stats] = useState<F22ModelStats | null>(null);
 
-  // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
@@ -35,52 +49,58 @@ export default function App() {
       } else if (e.key === ' ') {
         e.preventDefault();
         setIsPlaying((prev) => !prev);
-      } else if (e.key === '1') {
-        setPreset('front');
-      } else if (e.key === '2') {
-        setPreset('side');
-      } else if (e.key === '3') {
-        setPreset('top');
-      } else if (e.key === '4') {
-        setPreset('threeQuarter');
-      } else if (e.key === '5') {
-        setPreset('quad');
+      } else if (asset === 'abrams') {
+        if (e.key === '1') setAbramsPreset('front');
+        else if (e.key === '2') setAbramsPreset('side');
+        else if (e.key === '3') setAbramsPreset('top');
+        else if (e.key === '4') setAbramsPreset('threeQuarter');
+        else if (e.key === '5') setAbramsPreset('quad');
+      } else {
+        if (e.key === '1') setF22Preset('front');
+        else if (e.key === '2') setF22Preset('side');
+        else if (e.key === '3') setF22Preset('top');
+        else if (e.key === '4') setF22Preset('threeQuarter');
+        else if (e.key === '5') setF22Preset('quad');
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [asset]);
 
-  // Auto-dismiss transient export confirmation notice
   useEffect(() => {
     if (!notice) return;
     const t = window.setTimeout(() => setNotice(null), 4200);
     return () => window.clearTimeout(t);
   }, [notice]);
 
-  const handleAnimationChange = useCallback((id: F22AnimationId) => {
-    setActiveAnimation(id);
-    if (id !== 'none') {
-      setIsPlaying(true);
-    }
-    // Helpful camera angle cues for dedicated mechanical cycles
-    if (id === 'Ciclo_Cabina') setPreset('cockpit');
-    else if (id === 'Ciclo_Bahias') setPreset('underside');
-    else if (id === 'Ciclo_Tren') setPreset('threeQuarter');
-    else if (id === 'Toberas_Vector') setPreset('nozzles');
+  const handleAbramsAnimChange = useCallback((id: AbramsAnimationId) => {
+    setAbramsAnim(id);
+    if (id !== 'none') setIsPlaying(true);
+    if (id === 'Ciclo_Escotillas') setAbramsPreset('interior');
+    else if (id === 'Movimiento_Orugas' || id === 'Suspension') setAbramsPreset('tracks');
+    else if (id === 'Giro_Torreta' || id === 'Elevacion_Canon') setAbramsPreset('threeQuarter');
+  }, []);
+
+  const handleF22AnimChange = useCallback((id: F22AnimationId) => {
+    setF22Anim(id);
+    if (id !== 'none') setIsPlaying(true);
+    if (id === 'Ciclo_Cabina') setF22Preset('cockpit');
+    else if (id === 'Ciclo_Bahias') setF22Preset('underside');
+    else if (id === 'Ciclo_Tren') setF22Preset('threeQuarter');
+    else if (id === 'Toberas_Vector') setF22Preset('nozzles');
   }, []);
 
   const handleManualToggle = useCallback((setter: React.Dispatch<React.SetStateAction<boolean>>) => {
-    setActiveAnimation('none');
+    setF22Anim('none');
     setter((v) => !v);
   }, []);
 
-  const handleExportGLB = useCallback(async () => {
-    if (!viewportRef.current || exporting) return;
+  const handleExportAbrams = useCallback(async () => {
+    if (!abramsRef.current || exporting) return;
     setExporting(true);
     try {
-      const { bytes, filename } = await viewportRef.current.exportGLB();
-      const triText = stats ? ` · ${stats.triangles.toLocaleString('es-ES')} triángulos · 6 animaciones` : '';
+      const { bytes, filename } = await abramsRef.current.exportGLB();
+      const triText = abramsStats ? ` · ${abramsStats.triangles.toLocaleString('es-ES')} triángulos · 6 animaciones` : '';
       setNotice({ text: `Exportado ${filename} (${formatBytes(bytes)}${triText})` });
     } catch (err) {
       setNotice({
@@ -90,9 +110,27 @@ export default function App() {
     } finally {
       setExporting(false);
     }
-  }, [exporting, stats]);
+  }, [exporting, abramsStats]);
+
+  const handleExportF22 = useCallback(async () => {
+    if (!f22Ref.current || exporting) return;
+    setExporting(true);
+    try {
+      const { bytes, filename } = await f22Ref.current.exportGLB();
+      const triText = f22Stats ? ` · ${f22Stats.triangles.toLocaleString('es-ES')} triángulos · 6 animaciones` : '';
+      setNotice({ text: `Exportado ${filename} (${formatBytes(bytes)}${triText})` });
+    } catch (err) {
+      setNotice({
+        text: err instanceof Error ? err.message : 'No se pudo exportar el archivo GLB.',
+        isError: true,
+      });
+    } finally {
+      setExporting(false);
+    }
+  }, [exporting, f22Stats]);
 
   const isLight = lighting === 'studioLight';
+  const activeStats = asset === 'abrams' ? abramsStats : f22Stats;
 
   return (
     <main
@@ -100,29 +138,42 @@ export default function App() {
         isLight ? 'bg-[#dce2ea] text-[#111827]' : 'bg-[#161b22] text-[#f1f5f9]'
       }`}
     >
-      {/* Full-viewport 3D canvas */}
-      <F22Viewport
-        ref={viewportRef}
-        preset={preset}
-        lighting={lighting}
-        activeAnimation={activeAnimation}
-        isPlaying={isPlaying}
-        canopyOpen={canopyOpen}
-        baysOpen={baysOpen}
-        gearDown={gearDown}
-        afterburner={afterburner}
-        wireframe={wireframe}
-        onStatsReady={setStats}
-        onWebGLError={(msg) => setNotice({ text: msg, isError: true })}
-      />
+      {/* Active 3D Viewport */}
+      {asset === 'abrams' ? (
+        <AbramsViewport
+          ref={abramsRef}
+          preset={abramsPreset}
+          lighting={lighting}
+          activeAnimation={abramsAnim}
+          isPlaying={isPlaying}
+          wireframe={wireframe}
+          onStatsReady={setAbramsStats}
+          onWebGLError={(msg) => setNotice({ text: msg, isError: true })}
+        />
+      ) : (
+        <F22Viewport
+          ref={f22Ref}
+          preset={f22Preset}
+          lighting={lighting}
+          activeAnimation={f22Anim}
+          isPlaying={isPlaying}
+          canopyOpen={canopyOpen}
+          baysOpen={baysOpen}
+          gearDown={gearDown}
+          afterburner={afterburner}
+          wireframe={wireframe}
+          onStatsReady={setF22Stats}
+          onWebGLError={(msg) => setNotice({ text: msg, isError: true })}
+        />
+      )}
 
-      {/* Minimal top-left unboxed title & geometric metadata (zero pill badges) */}
+      {/* Minimal top-left unboxed title & geometric metadata */}
       <header className="pointer-events-none fixed left-6 top-5 z-20 flex flex-col gap-0.5">
         <h1
           className="text-2xl font-bold leading-none tracking-tight sm:text-3xl"
           style={{ fontFamily: 'var(--font-display)' }}
         >
-          F-22 Raptor
+          {asset === 'abrams' ? 'M1 Abrams' : 'F-22 Raptor'}
         </h1>
         <p
           className={`flex flex-wrap items-center gap-x-2 text-xs tabular-nums ${
@@ -130,16 +181,57 @@ export default function App() {
           }`}
         >
           <span className="font-mono">
-            {stats ? `${stats.triangles.toLocaleString('es-ES')} triángulos` : 'Generando geometría'}
+            {activeStats ? `${activeStats.triangles.toLocaleString('es-ES')} triángulos` : 'Generando geometría'}
           </span>
           <span aria-hidden="true">·</span>
           <span>6 animaciones GLB</span>
           <span aria-hidden="true">·</span>
-          <span>Simetría mirror</span>
+          <span>Escala 1:1</span>
           <span aria-hidden="true">·</span>
-          <span>PBR mate dos tonos</span>
+          <span>{asset === 'abrams' ? 'PBR blindaje arena' : 'PBR mate dos tonos'}</span>
         </p>
       </header>
+
+      {/* Compact top-right model switcher */}
+      <nav
+        aria-label="Selector de modelo 3D"
+        className={`fixed right-6 top-5 z-20 flex items-center gap-1 rounded-lg border p-1 text-xs font-medium shadow-sm ${
+          isLight
+            ? 'border-[#111827]/12 bg-[#eef2f6]/95 text-[#334155]'
+            : 'border-white/12 bg-[#1a2029]/95 text-[#cbd5e1]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setAsset('abrams')}
+          className={`whitespace-nowrap rounded-md px-2.5 py-1 transition-colors ${
+            asset === 'abrams'
+              ? isLight
+                ? 'bg-[#8f6835] text-white'
+                : 'bg-[#d4a359] text-[#111827]'
+              : isLight
+                ? 'hover:bg-[#111827]/8'
+                : 'hover:bg-white/10'
+          }`}
+        >
+          M1 Abrams
+        </button>
+        <button
+          type="button"
+          onClick={() => setAsset('f22')}
+          className={`whitespace-nowrap rounded-md px-2.5 py-1 transition-colors ${
+            asset === 'f22'
+              ? isLight
+                ? 'bg-[#1e293b] text-white'
+                : 'bg-[#f1f5f9] text-[#0f172a]'
+              : isLight
+                ? 'hover:bg-[#111827]/8'
+                : 'hover:bg-white/10'
+          }`}
+        >
+          F-22 Raptor
+        </button>
+      </nav>
 
       {/* Brief non-blocking export/error confirmation */}
       {notice && (
@@ -157,32 +249,52 @@ export default function App() {
         </div>
       )}
 
-      {/* Collapsible unified bottom dock */}
-      <ControlDock
-        preset={preset}
-        onPresetChange={setPreset}
-        lighting={lighting}
-        onToggleLighting={() => setLighting((l) => (l === 'studioLight' ? 'hangarDark' : 'studioLight'))}
-        activeAnimation={activeAnimation}
-        onAnimationChange={handleAnimationChange}
-        isPlaying={isPlaying}
-        onTogglePlay={() => setIsPlaying((p) => !p)}
-        canopyOpen={canopyOpen}
-        onToggleCanopy={() => handleManualToggle(setCanopyOpen)}
-        baysOpen={baysOpen}
-        onToggleBays={() => handleManualToggle(setBaysOpen)}
-        gearDown={gearDown}
-        onToggleGear={() => handleManualToggle(setGearDown)}
-        afterburner={afterburner}
-        onToggleAfterburner={() => setAfterburner((v) => !v)}
-        wireframe={wireframe}
-        onToggleWireframe={() => setWireframe((v) => !v)}
-        collapsed={dockCollapsed}
-        onToggleCollapse={() => setDockCollapsed((v) => !v)}
-        exporting={exporting}
-        onExportGLB={handleExportGLB}
-        onResetCamera={() => viewportRef.current?.resetCamera()}
-      />
+      {/* Model-specific collapsible bottom dock */}
+      {asset === 'abrams' ? (
+        <AbramsControlDock
+          preset={abramsPreset}
+          onPresetChange={setAbramsPreset}
+          lighting={lighting}
+          onToggleLighting={() => setLighting((l) => (l === 'studioLight' ? 'hangarDark' : 'studioLight'))}
+          activeAnimation={abramsAnim}
+          onAnimationChange={handleAbramsAnimChange}
+          isPlaying={isPlaying}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          wireframe={wireframe}
+          onToggleWireframe={() => setWireframe((v) => !v)}
+          collapsed={dockCollapsed}
+          onToggleCollapse={() => setDockCollapsed((v) => !v)}
+          exporting={exporting}
+          onExportGLB={handleExportAbrams}
+          onResetCamera={() => abramsRef.current?.resetCamera()}
+        />
+      ) : (
+        <ControlDock
+          preset={f22Preset}
+          onPresetChange={setF22Preset}
+          lighting={lighting}
+          onToggleLighting={() => setLighting((l) => (l === 'studioLight' ? 'hangarDark' : 'studioLight'))}
+          activeAnimation={f22Anim}
+          onAnimationChange={handleF22AnimChange}
+          isPlaying={isPlaying}
+          onTogglePlay={() => setIsPlaying((p) => !p)}
+          canopyOpen={canopyOpen}
+          onToggleCanopy={() => handleManualToggle(setCanopyOpen)}
+          baysOpen={baysOpen}
+          onToggleBays={() => handleManualToggle(setBaysOpen)}
+          gearDown={gearDown}
+          onToggleGear={() => handleManualToggle(setGearDown)}
+          afterburner={afterburner}
+          onToggleAfterburner={() => setAfterburner((v) => !v)}
+          wireframe={wireframe}
+          onToggleWireframe={() => setWireframe((v) => !v)}
+          collapsed={dockCollapsed}
+          onToggleCollapse={() => setDockCollapsed((v) => !v)}
+          exporting={exporting}
+          onExportGLB={handleExportF22}
+          onResetCamera={() => f22Ref.current?.resetCamera()}
+        />
+      )}
     </main>
   );
 }

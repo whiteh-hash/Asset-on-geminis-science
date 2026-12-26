@@ -59,7 +59,7 @@
       "summary": "Attack helicopter 3D asset with tandem cockpit interior, transparent canopy glass, articulated rotors, Longbow radar, TADS/PNVS optics, M230 30mm gun, Hellfire/Hydra stores, embedded PBR PNG maps, and 6 embedded GLB animations.",
       "formats": ["GLB"],
       "download": "/models/ah64e-apache.glb",
-      "triangleCount": 102905,
+      "triangleCount": 103489,
       "dimensionsMeters": {
         "length": 17.27,
         "rotorDiameter": 14.67,
@@ -73,7 +73,7 @@
         "Rotor_Flight",
         "Cannon_Track",
         "Cockpit_Doors",
-        "Landing_Gear"
+        "Landing_Gear_Suspension"
       ],
       "compatibility": ["Blender", "Godot", "Unity", "Unreal Engine", "Three.js"],
       "price": null,

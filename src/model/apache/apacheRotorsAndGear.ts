@@ -335,13 +335,20 @@ export function buildApacheRotorsAndGear(mats: ApacheMechanicalMaterials): Apach
     const tGrp = new THREE.Group();
     tGrp.position.x = xOff;
     tGrp.rotation.x = ang;
+    // Wrap blade in root holder so span extends radially along +Z from hub rim (0.14m),
+    // chord lies upright in the YZ spin plane, and thickness lies along X (thrust axis)!
+    const rootPivot = new THREE.Group();
+    rootPivot.position.z = 0.14;
+    rootPivot.rotation.z = 0.16; // realistic collective blade pitch angle around span axis
     const tb = new THREE.Mesh(tailBladeGeo, mats.rotorBlade);
     tb.name = `Tail_Rotor_Blade_${i}`;
-    // Rotate blade so span lies radially along +Z in YZ plane
-    tb.rotation.y = Math.PI / 2;
-    tb.position.z = 0.14;
+    // tailBladeGeo has span=+X, chord=Z, thickness=Y -> rotateX(+PI/2) then rotateY(-PI/2) maps span->+Z, chord->-Y, thickness->-X!
+    tb.rotation.order = 'YXZ';
+    tb.rotation.y = -Math.PI / 2;
+    tb.rotation.x = Math.PI / 2;
     tb.castShadow = true;
-    tGrp.add(tb);
+    rootPivot.add(tb);
+    tGrp.add(rootPivot);
     tailRotorPivot.add(tGrp);
   });
   mechanicalGroup.add(tailRotorPivot);
@@ -493,21 +500,46 @@ export function buildApacheRotorsAndGear(mats: ApacheMechanicalMaterials): Apach
     const wheelLocalY = APACHE.mainWheelRadius - APACHE.mainGearPivotY; // -0.82
     const wheelLocalZ = 0.24;
 
-    // Primary angled trailing oleo shock strut
-    const strutCurve = new THREE.LineCurve3(new THREE.Vector3(0, 0, -0.18), new THREE.Vector3(wheelLocalX, wheelLocalY, wheelLocalZ));
+    // Primary angled trailing oleo shock strut (outer fixed olive barrel + collar)
+    const upperEnd = new THREE.Vector3(
+      wheelLocalX * 0.66,
+      wheelLocalY * 0.66,
+      -0.18 + (wheelLocalZ + 0.18) * 0.66,
+    );
+    const strutCurve = new THREE.LineCurve3(new THREE.Vector3(0, 0, -0.18), upperEnd);
     const strutMesh = new THREE.Mesh(new THREE.TubeGeometry(strutCurve, 12, 0.068, 16, false), mats.oliveDark);
     strutMesh.castShadow = true;
 
-    // Lower chrome hydraulic oleo piston sleeve
+    // Diagonal forward drag brace anchored to the fixed upper oleo barrel
+    const braceAnchor = new THREE.Vector3(
+      wheelLocalX * 0.56,
+      wheelLocalY * 0.56,
+      -0.18 + (wheelLocalZ + 0.18) * 0.56,
+    );
+    const braceCurve = new THREE.LineCurve3(new THREE.Vector3(0, -0.05, 0.38), braceAnchor);
+    const brace = new THREE.Mesh(new THREE.TubeGeometry(braceCurve, 10, 0.036, 12, false), mats.darkMetal);
+    brace.castShadow = true;
+
+    // Oleo seal collar ring at the bottom of the fixed outer barrel
+    const barrelDir = new THREE.Vector3().subVectors(upperEnd, new THREE.Vector3(0, 0, -0.18)).normalize();
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.076, 0.06, 16), mats.darkMetal);
+    collar.position.copy(upperEnd);
+    collar.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), barrelDir);
+
+    // Lower chrome hydraulic oleo piston sleeve + wheel inside telescoping shock pivot (FIXED GEAR!)
+    const shockPivot = new THREE.Group();
+    shockPivot.name = `Main_Shock_${sfx}_Pivot`;
+
+    const pistonStart = new THREE.Vector3(
+      wheelLocalX * 0.44,
+      wheelLocalY * 0.44,
+      -0.18 + (wheelLocalZ + 0.18) * 0.44,
+    );
     const pistonCurve = new THREE.LineCurve3(
-      new THREE.Vector3(wheelLocalX * 0.65, wheelLocalY * 0.65, wheelLocalZ * 0.65 - 0.04),
-      new THREE.Vector3(wheelLocalX, wheelLocalY + 0.05, wheelLocalZ),
+      pistonStart,
+      new THREE.Vector3(wheelLocalX, wheelLocalY + 0.04, wheelLocalZ),
     );
     const piston = new THREE.Mesh(new THREE.TubeGeometry(pistonCurve, 8, 0.044, 14, false), mats.brushedTitanium);
-
-    // Diagonal forward drag brace
-    const braceCurve = new THREE.LineCurve3(new THREE.Vector3(0, -0.05, 0.42), new THREE.Vector3(wheelLocalX * 0.85, wheelLocalY * 0.82, wheelLocalZ - 0.02));
-    const brace = new THREE.Mesh(new THREE.TubeGeometry(braceCurve, 8, 0.032, 12, false), mats.darkMetal);
 
     // Wheel assembly (ribbed tire + alloy hub + center grease cap)
     const wheelGrp = new THREE.Group();
@@ -519,7 +551,8 @@ export function buildApacheRotorsAndGear(mats: ApacheMechanicalMaterials): Apach
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.28, 16).rotateZ(Math.PI / 2), mats.brushedTitanium);
     wheelGrp.add(tire, rim, cap);
 
-    piv.add(strutMesh, piston, brace, wheelGrp);
+    shockPivot.add(piston, wheelGrp);
+    piv.add(strutMesh, brace, collar, shockPivot);
     return piv;
   };
 
@@ -527,23 +560,28 @@ export function buildApacheRotorsAndGear(mats: ApacheMechanicalMaterials): Apach
   const landingGearLPivot = buildMainGear(-1);
   mechanicalGroup.add(landingGearRPivot, landingGearLPivot);
 
-  // Rear swiveling tailwheel resting strictly at y = 0.000!
+  // Rear swiveling fixed tailwheel resting strictly at y = 0.000!
   const tailGearPivot = new THREE.Group();
   tailGearPivot.name = 'Tail_Gear_Pivot';
   tailGearPivot.position.set(0, APACHE.tailGearPivotY, APACHE.tailGearZ);
 
   const tWheelLocalY = APACHE.tailWheelRadius - APACHE.tailGearPivotY; // 0.165 - 1.10 = -0.935
-  const tStrutCurve = new THREE.LineCurve3(new THREE.Vector3(0, 0.45, 0.18), new THREE.Vector3(0, tWheelLocalY, -0.14));
-  const tStrut = new THREE.Mesh(new THREE.TubeGeometry(tStrutCurve, 10, 0.042, 14, false), mats.darkMetal);
-  tStrut.castShadow = true;
+  const tUpperCurve = new THREE.LineCurve3(new THREE.Vector3(0, 0.45, 0.18), new THREE.Vector3(0, -0.35, -0.02));
+  const tUpper = new THREE.Mesh(new THREE.TubeGeometry(tUpperCurve, 10, 0.046, 14, false), mats.darkMetal);
+  tUpper.castShadow = true;
 
+  const tailShockPivot = new THREE.Group();
+  tailShockPivot.name = 'Tail_Shock_Pivot';
+  const tLowerCurve = new THREE.LineCurve3(new THREE.Vector3(0, -0.25, 0.0), new THREE.Vector3(0, tWheelLocalY, -0.14));
+  const tLower = new THREE.Mesh(new THREE.TubeGeometry(tLowerCurve, 8, 0.032, 12, false), mats.brushedTitanium);
   const tTire = new THREE.Mesh(createRibbedTireGeometry(APACHE.tailWheelRadius, 0.072), mats.rubber);
   tTire.position.set(0, tWheelLocalY, -0.14);
   tTire.castShadow = true;
   const tRim = new THREE.Mesh(new THREE.CylinderGeometry(APACHE.tailWheelRadius * 0.52, APACHE.tailWheelRadius * 0.52, 0.11, 18).rotateZ(Math.PI / 2), mats.oliveDark);
   tRim.position.set(0, tWheelLocalY, -0.14);
 
-  tailGearPivot.add(tStrut, tTire, tRim);
+  tailShockPivot.add(tLower, tTire, tRim);
+  tailGearPivot.add(tUpper, tailShockPivot);
   mechanicalGroup.add(tailGearPivot);
 
   return {

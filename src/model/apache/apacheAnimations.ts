@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { APACHE } from './apacheDimensions';
 
 export type ApacheAnimationId =
   | 'none'
@@ -7,7 +8,7 @@ export type ApacheAnimationId =
   | 'Rotor_Flight'
   | 'Cannon_Track'
   | 'Cockpit_Doors'
-  | 'Landing_Gear';
+  | 'Landing_Gear_Suspension';
 
 export interface ApacheAnimationMeta {
   id: Exclude<ApacheAnimationId, 'none'>;
@@ -16,12 +17,12 @@ export interface ApacheAnimationMeta {
 }
 
 export const APACHE_ANIMATION_LIST: ApacheAnimationMeta[] = [
-  { id: 'Rotor_Idle', label: 'Ralentí', duration: 4.0 },
+  { id: 'Rotor_Idle', label: 'Ralentí', duration: 4.8 },
   { id: 'Rotor_Start', label: 'Arranque', duration: 6.0 },
-  { id: 'Rotor_Flight', label: 'Vuelo', duration: 1.6 },
+  { id: 'Rotor_Flight', label: 'Vuelo', duration: 1.2 },
   { id: 'Cannon_Track', label: 'Cañón / Óptica', duration: 5.0 },
   { id: 'Cockpit_Doors', label: 'Puertas', duration: 4.5 },
-  { id: 'Landing_Gear', label: 'Tren', duration: 4.2 },
+  { id: 'Landing_Gear_Suspension', label: 'Suspensión', duration: 3.6 },
 ];
 
 function quatAxis(x: number, y: number, z: number, angle: number): [number, number, number, number] {
@@ -31,33 +32,38 @@ function quatAxis(x: number, y: number, z: number, angle: number): [number, numb
 
 /**
  * Generates all 6 required GLB 2.0 AnimationClips for AH-64E Apache Guardian:
- *  1. Rotor_Idle
- *  2. Rotor_Start
- *  3. Rotor_Flight
- *  4. Cannon_Track
- *  5. Cockpit_Doors
- *  6. Landing_Gear
+ *  1. Rotor_Idle              — Slow steady ground idle (5:1 tail:main sync)
+ *  2. Rotor_Start             — Progressive spool-up from rest to cruise (5:1 sync)
+ *  3. Rotor_Flight            — Continuous fast flight rotation (5:1 sync)
+ *  4. Cannon_Track            — Coordinated M230 yaw/pitch & TADS/PNVS sweep
+ *  5. Cockpit_Doors           — Tandem CPG & Pilot armored doors on real hinges
+ *  6. Landing_Gear_Suspension — Fixed-gear oleo shock compression/rebound only
  *
  * All tracks target real node names in the hierarchy with dense quaternion sampling
- * so no rotor step exceeds 45° (eliminating shortest-path SLERP reversal in any engine).
+ * so every tail-rotor step stays strictly below 90° (zero SLERP reversals/jumps).
  */
 export function buildApacheAnimationClips(): THREE.AnimationClip[] {
   const clips: THREE.AnimationClip[] = [];
 
+  // Exact integer 5:1 tail-to-main ratio (real AH-64 is ~4.8:1) guarantees seamless loops
+  const TAIL_RATIO = 5;
+
   // ---------------------------------------------------------------------------
-  // 1. Rotor_Idle — Slow ground-idle rotation of main & X-tail rotors
+  // 1. Rotor_Idle — Slow, steady ground-idle rotation (12.5 RPM main / 62.5 RPM tail)
   // ---------------------------------------------------------------------------
   {
-    const dur = 4.0;
-    const steps = 40; // main: 9°/step, tail: 36°/step
+    const dur = 4.8;
+    const steps = 60; // main: 6°/step, tail: 30°/step
+    const mainTurns = 1;
     const times: number[] = [];
     const mainQ: number[] = [];
     const tailQ: number[] = [];
     for (let i = 0; i <= steps; i++) {
       const f = i / steps;
       times.push(f * dur);
-      mainQ.push(...quatAxis(0, 1, 0, f * Math.PI * 2));
-      tailQ.push(...quatAxis(1, 0, 0, f * Math.PI * 8));
+      const mainAngle = f * Math.PI * 2 * mainTurns;
+      mainQ.push(...quatAxis(0, 1, 0, mainAngle));
+      tailQ.push(...quatAxis(1, 0, 0, mainAngle * TAIL_RATIO));
     }
     clips.push(
       new THREE.AnimationClip('Rotor_Idle', dur, [
@@ -68,22 +74,22 @@ export function buildApacheAnimationClips(): THREE.AnimationClip[] {
   }
 
   // ---------------------------------------------------------------------------
-  // 2. Rotor_Start — Progressive spool-up acceleration curve (0 RPM -> flight RPM)
+  // 2. Rotor_Start — Progressive spool-up acceleration from rest (0 -> ~118 RPM)
   // ---------------------------------------------------------------------------
   {
     const dur = 6.0;
-    const steps = 96;
+    const steps = 300; // max tail step at f=1.0 is ~70.5° (< 90°)
+    const mainTurns = 5;
     const times: number[] = [];
     const mainQ: number[] = [];
     const tailQ: number[] = [];
-    const mainTotal = Math.PI * 2 * 5; // 5 full turns with progressive accel
-    const tailTotal = Math.PI * 2 * 14;
     for (let i = 0; i <= steps; i++) {
       const f = i / steps;
       times.push(f * dur);
       const ease = Math.pow(f, 2.35);
-      mainQ.push(...quatAxis(0, 1, 0, ease * mainTotal));
-      tailQ.push(...quatAxis(1, 0, 0, ease * tailTotal));
+      const mainAngle = ease * Math.PI * 2 * mainTurns;
+      mainQ.push(...quatAxis(0, 1, 0, mainAngle));
+      tailQ.push(...quatAxis(1, 0, 0, mainAngle * TAIL_RATIO));
     }
     clips.push(
       new THREE.AnimationClip('Rotor_Start', dur, [
@@ -94,19 +100,21 @@ export function buildApacheAnimationClips(): THREE.AnimationClip[] {
   }
 
   // ---------------------------------------------------------------------------
-  // 3. Rotor_Flight — High-speed continuous flight rotation (main + tail rotors)
+  // 3. Rotor_Flight — Continuous high-speed cruise (200 RPM main / 1000 RPM tail)
   // ---------------------------------------------------------------------------
   {
-    const dur = 1.6;
-    const steps = 80; // main: 4 turns (18°/step), tail: 10 turns (45°/step)
+    const dur = 1.2;
+    const steps = 120; // main: 12°/step, tail: 60°/step (< 90°)
+    const mainTurns = 4;
     const times: number[] = [];
     const mainQ: number[] = [];
     const tailQ: number[] = [];
     for (let i = 0; i <= steps; i++) {
       const f = i / steps;
       times.push(f * dur);
-      mainQ.push(...quatAxis(0, 1, 0, f * Math.PI * 8));
-      tailQ.push(...quatAxis(1, 0, 0, f * Math.PI * 20));
+      const mainAngle = f * Math.PI * 2 * mainTurns;
+      mainQ.push(...quatAxis(0, 1, 0, mainAngle));
+      tailQ.push(...quatAxis(1, 0, 0, mainAngle * TAIL_RATIO));
     }
     clips.push(
       new THREE.AnimationClip('Rotor_Flight', dur, [
@@ -167,30 +175,41 @@ export function buildApacheAnimationClips(): THREE.AnimationClip[] {
   }
 
   // ---------------------------------------------------------------------------
-  // 6. Landing_Gear — Full articulation cycle of main struts & rear tailwheel
+  // 6. Landing_Gear_Suspension — Fixed-gear oleo shock compression & rebound ONLY
+  //    (AH-64E has non-retractable landing gear; pistons telescope coaxially
+  //     upward inside anchored struts with zero rotation and wheels >= y=0.)
   // ---------------------------------------------------------------------------
   {
-    const dur = 4.2;
-    const times = [0.0, 1.0, 2.4, 3.4, 4.2];
-    const mainFold = [0.0, 1.18, 1.18, 0.0, 0.0];
-    const tailFold = [0.0, -1.05, -1.05, 0.0, 0.0];
-    const flapTrim = [0.0, 0.08, 0.08, 0.0, 0.0];
+    const dur = 3.6;
+    const times = [0.0, 0.45, 0.9, 1.3, 1.75, 2.25, 2.85, 3.6];
 
-    const mQ: number[] = [];
-    const tQ: number[] = [];
-    const fQ: number[] = [];
+    // Unit vector pointing coaxially UP inside each fixed main oleo barrel
+    const wheelLocalY = APACHE.mainWheelRadius - APACHE.mainGearPivotY; // -0.82
+    const wheelLocalZ = 0.24;
+    const mainDirR = new THREE.Vector3(-0.36, -wheelLocalY, -(wheelLocalZ + 0.18)).normalize();
+    const mainDirL = new THREE.Vector3(0.36, -wheelLocalY, -(wheelLocalZ + 0.18)).normalize();
+    const tailDir = new THREE.Vector3(0, 0.80, 0.20).normalize();
+
+    // Non-negative damped oleo stroke (meters) so tires never sink below y = 0.000
+    const mainStroke = [0.0, 0.095, 0.018, 0.058, 0.008, 0.026, 0.004, 0.0];
+    const tailStroke = [0.0, 0.012, 0.078, 0.016, 0.044, 0.008, 0.016, 0.0];
+
+    const rPos: number[] = [];
+    const lPos: number[] = [];
+    const tPos: number[] = [];
     for (let i = 0; i < times.length; i++) {
-      mQ.push(...quatAxis(1, 0, 0, mainFold[i]));
-      tQ.push(...quatAxis(1, 0, 0, tailFold[i]));
-      fQ.push(...quatAxis(1, 0, 0, flapTrim[i]));
+      const ms = mainStroke[i];
+      const ts = tailStroke[i];
+      rPos.push(mainDirR.x * ms, mainDirR.y * ms, mainDirR.z * ms);
+      lPos.push(mainDirL.x * ms, mainDirL.y * ms, mainDirL.z * ms);
+      tPos.push(tailDir.x * ts, tailDir.y * ts, tailDir.z * ts);
     }
+
     clips.push(
-      new THREE.AnimationClip('Landing_Gear', dur, [
-        new THREE.QuaternionKeyframeTrack('Landing_Gear_R_Pivot.quaternion', times, mQ),
-        new THREE.QuaternionKeyframeTrack('Landing_Gear_L_Pivot.quaternion', times, mQ),
-        new THREE.QuaternionKeyframeTrack('Tail_Gear_Pivot.quaternion', times, tQ),
-        new THREE.QuaternionKeyframeTrack('Wing_Flap_R_Pivot.quaternion', times, fQ),
-        new THREE.QuaternionKeyframeTrack('Wing_Flap_L_Pivot.quaternion', times, fQ),
+      new THREE.AnimationClip('Landing_Gear_Suspension', dur, [
+        new THREE.VectorKeyframeTrack('Main_Shock_R_Pivot.position', times, rPos),
+        new THREE.VectorKeyframeTrack('Main_Shock_L_Pivot.position', times, lPos),
+        new THREE.VectorKeyframeTrack('Tail_Shock_Pivot.position', times, tPos),
       ]),
     );
   }

@@ -24,8 +24,30 @@ jobs:
         run: npm install --no-audit --no-fund
       - name: Build preview application
         run: npm run build
-      - name: Regenerate and sanitize GLB
+      - name: Regenerate and sanitize F-22 GLB
         run: npm run export:glb
-      - name: Validate GLB header
+      - name: Regenerate AH-64E Apache GLB
+        run: npm run export:apache
+      - name: Validate GLB headers and AH-64E animations
         run: |
-          node --input-type=module -e "import fs from 'node:fs'; const b=fs.readFileSync('public/models/f22-raptor-game-ready.glb'); if(b.readUInt32LE(0)!==0x46546c67 || b.readUInt32LE(4)!==2 || b.readUInt32LE(8)!==b.length) process.exit(1); console.log('GLB 2.0 valid:', b.length, 'bytes');"
+          node --input-type=module -e "
+            import fs from 'node:fs';
+            function checkGlb(p, reqAnims) {
+              const b = fs.readFileSync(p);
+              if (b.readUInt32LE(0) !== 0x46546c67 || b.readUInt32LE(4) !== 2 || b.readUInt32LE(8) !== b.length) {
+                throw new Error('Invalid GLB 2.0 header: ' + p);
+              }
+              const jsonLen = b.readUInt32LE(12);
+              if (b.readUInt32LE(16) !== 0x4e4f534a) throw new Error('Missing JSON chunk: ' + p);
+              const doc = JSON.parse(b.subarray(20, 20 + jsonLen).toString('utf8'));
+              if (reqAnims) {
+                const names = (doc.animations || []).map((a) => a.name);
+                for (const req of reqAnims) {
+                  if (!names.includes(req)) throw new Error('Missing animation ' + req + ' in ' + p + ' (found: ' + names.join(', ') + ')');
+                }
+              }
+              console.log('GLB 2.0 valid:', p, b.length, 'bytes, animations:', (doc.animations || []).map((a) => a.name).join(', '));
+            }
+            checkGlb('public/models/f22-raptor-game-ready.glb');
+            checkGlb('public/models/ah64e-apache.glb', ['Rotor_Idle', 'Rotor_Start', 'Rotor_Flight', 'Cannon_Track', 'Cockpit_Doors', 'Landing_Gear_Suspension']);
+          "

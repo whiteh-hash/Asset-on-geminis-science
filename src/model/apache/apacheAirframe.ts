@@ -212,54 +212,76 @@ export function buildApacheAirframe(mats: ApacheAirframeMaterials): ApacheAirfra
   divider.rotation.x = -0.22;
   cockpit.add(divider);
 
-  const buildSeatAndControls = (zSeat: number, yBase: number, label: string) => {
+  const buildSeatAndControls = (zSeat: number, yBase: number, label: string, isFrontCpg: boolean) => {
     const sGrp = new THREE.Group();
     sGrp.name = label;
     sGrp.position.set(0, yBase, zSeat);
 
-    const pan = new THREE.Mesh(makeBeveledBox(0.48, 0.08, 0.46, 0.014, 2), mats.rubber);
+    const pan = new THREE.Mesh(makeBeveledBox(0.46, 0.08, 0.44, 0.014, 2), mats.rubber);
     pan.position.set(0, 0.14, 0);
-    const back = new THREE.Mesh(makeBeveledBox(0.46, 0.62, 0.09, 0.014, 2), mats.rubber);
-    back.position.set(0, 0.44, -0.22);
+    const back = new THREE.Mesh(makeBeveledBox(0.44, 0.58, 0.09, 0.014, 2), mats.rubber);
+    back.position.set(0, 0.42, -0.21);
     back.rotation.x = -0.18;
-    const head = new THREE.Mesh(makeBeveledBox(0.28, 0.18, 0.09, 0.012, 2), mats.interiorDark);
-    head.position.set(0, 0.80, -0.27);
+    const head = new THREE.Mesh(makeBeveledBox(0.26, 0.16, 0.08, 0.012, 2), mats.interiorDark);
+    head.position.set(0, 0.76, -0.26);
     // Armored side Kevlar wing bolsters
-    for (const bx of [-0.26, 0.26]) {
-      const bolster = new THREE.Mesh(makeBeveledBox(0.055, 0.56, 0.24, 0.008, 1), mats.interiorDark);
-      bolster.position.set(bx, 0.42, -0.12);
+    for (const bx of [-0.24, 0.24]) {
+      const bolster = new THREE.Mesh(makeBeveledBox(0.05, 0.52, 0.22, 0.008, 1), mats.interiorDark);
+      bolster.position.set(bx, 0.40, -0.12);
       sGrp.add(bolster);
     }
 
-    // Instrument dashboard + dual glowing MFDs
-    const dash = new THREE.Mesh(makeBeveledBox(0.84, 0.26, 0.24, 0.012, 2), mats.interiorDark);
-    dash.position.set(0, 0.44, 0.52);
-    dash.rotation.x = -0.28;
-    for (const mx of [-0.21, 0.21]) {
-      const mfd = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.18), mats.mfdScreen);
-      mfd.position.set(mx, 0.44, 0.39);
-      mfd.rotation.x = -0.28;
+    // Instrument dashboard + dual glowing MFDs tucked cleanly inside sloped canopy envelope
+    const dashZ = isFrontCpg ? 0.36 : 0.48;
+    const dashY = isFrontCpg ? 0.38 : 0.44;
+    const dashW = isFrontCpg ? 0.76 : 0.82;
+    const dash = new THREE.Mesh(makeBeveledBox(dashW, 0.24, 0.20, 0.012, 2), mats.interiorDark);
+    dash.position.set(0, dashY, dashZ);
+    dash.rotation.x = -0.32;
+    for (const mx of [-0.19, 0.19]) {
+      const mfd = new THREE.Mesh(new THREE.PlaneGeometry(0.20, 0.16), mats.mfdScreen);
+      mfd.position.set(mx, dashY, dashZ - 0.105);
+      mfd.rotation.x = -0.32;
       mfd.rotation.y = Math.PI;
       sGrp.add(mfd);
     }
+
+    // Side avionics consoles & rudder pedals differentiating CPG vs Pilot stations
+    for (const sx of [-0.34, 0.34]) {
+      const console = new THREE.Mesh(makeBeveledBox(0.14, 0.16, 0.52, 0.008, 1), mats.interiorDark);
+      console.position.set(sx, 0.18, 0.08);
+      sGrp.add(console);
+    }
+    if (isFrontCpg) {
+      // CPG TEDAC optical targeting handgrips mounted at center console
+      const tedac = new THREE.Mesh(makeBeveledBox(0.18, 0.12, 0.14, 0.008, 1), mats.darkMetal);
+      tedac.position.set(0, 0.36, 0.22);
+      sGrp.add(tedac);
+    } else {
+      // Rear Pilot armored glare shield brow
+      const brow = new THREE.Mesh(makeBeveledBox(0.84, 0.04, 0.24, 0.008, 1), mats.darkMetal);
+      brow.position.set(0, dashY + 0.12, dashZ + 0.02);
+      sGrp.add(brow);
+    }
+
     // Cyclic control stick
-    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.34, 8), mats.darkMetal);
-    stick.position.set(0, 0.26, 0.28);
+    const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.32, 8), mats.darkMetal);
+    stick.position.set(0, 0.25, 0.20);
     stick.rotation.x = -0.18;
     const grip = new THREE.Mesh(makeBeveledBox(0.045, 0.08, 0.055, 0.008, 1), mats.rubber);
-    grip.position.set(0, 0.42, 0.25);
+    grip.position.set(0, 0.40, 0.17);
 
     // Collective lever (port side)
-    const coll = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.38, 8).rotateX(Math.PI / 2), mats.darkMetal);
-    coll.position.set(-0.34, 0.22, 0.16);
+    const coll = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.36, 8).rotateX(Math.PI / 2), mats.darkMetal);
+    coll.position.set(-0.31, 0.24, 0.12);
     coll.rotation.x = -0.45;
 
     sGrp.add(pan, back, head, dash, stick, grip, coll);
     return sGrp;
   };
 
-  cockpit.add(buildSeatAndControls(2.88, 1.66, 'CPG_Front_Station'));
-  cockpit.add(buildSeatAndControls(1.88, 1.92, 'Pilot_Rear_Station'));
+  cockpit.add(buildSeatAndControls(2.76, 1.56, 'CPG_Front_Station', true));
+  cockpit.add(buildSeatAndControls(1.88, 1.92, 'Pilot_Rear_Station', false));
   group.add(cockpit);
 
   // ---------------------------------------------------------------------------
@@ -350,29 +372,28 @@ export function buildApacheAirframe(mats: ApacheAirframeMaterials): ApacheAirfra
   addGlassQuad(pSillMidR, pSillRearR, pRearTopR, pMidTopR, canopyFrame, 'Canopy_Glass_Pilot_R');
   group.add(canopyFrame);
 
-  // Articulated Port-Side Doors (CPG Front + Pilot Rear hinged along upper roof rail!)
+  // Articulated Port-Side Doors — hinges snapped precisely onto canopy port roof rails!
   const doorCpgPivot = new THREE.Group();
   doorCpgPivot.name = 'Cockpit_Door_CPG_Pivot';
-  doorCpgPivot.position.set(-0.51, 2.38, 3.22);
-  const cpgFrame = new THREE.Mesh(makeBeveledBox(0.045, 0.72, 1.02, 0.01, 2), mats.oliveDark);
-  cpgFrame.position.set(-0.04, -0.28, -0.05);
-  cpgFrame.rotation.z = -0.18;
-  const cpgGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.56), mats.canopyGlass);
-  cpgGlass.position.set(-0.06, -0.26, -0.05);
+  doorCpgPivot.position.set(-0.50, 2.38, 3.16);
+  const cpgFrame = new THREE.Mesh(makeBeveledBox(0.042, 0.56, 0.88, 0.01, 2), mats.oliveDark);
+  cpgFrame.position.set(-0.045, -0.26, -0.02);
+  cpgFrame.rotation.z = -0.16;
+  const cpgGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.42), mats.canopyGlass);
+  cpgGlass.position.set(-0.068, -0.25, -0.02);
   cpgGlass.rotation.y = -Math.PI / 2;
-  cpgGlass.rotation.x = 0.0;
   cpgGlass.rotation.z = 0.0;
   doorCpgPivot.add(cpgFrame, cpgGlass);
   group.add(doorCpgPivot);
 
   const doorPilotPivot = new THREE.Group();
   doorPilotPivot.name = 'Cockpit_Door_Pilot_Pivot';
-  doorPilotPivot.position.set(-0.50, 2.82, 1.98);
-  const pFrame = new THREE.Mesh(makeBeveledBox(0.045, 0.78, 0.96, 0.01, 2), mats.oliveDark);
-  pFrame.position.set(-0.07, -0.38, 0);
+  doorPilotPivot.position.set(-0.49, 2.85, 1.98);
+  const pFrame = new THREE.Mesh(makeBeveledBox(0.042, 0.78, 0.96, 0.01, 2), mats.oliveDark);
+  pFrame.position.set(-0.065, -0.38, 0);
   pFrame.rotation.z = -0.16;
   const pGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.84, 0.62), mats.canopyGlass);
-  pGlass.position.set(-0.095, -0.36, 0);
+  pGlass.position.set(-0.088, -0.36, 0);
   pGlass.rotation.y = -Math.PI / 2;
   doorPilotPivot.add(pFrame, pGlass);
   group.add(doorPilotPivot);

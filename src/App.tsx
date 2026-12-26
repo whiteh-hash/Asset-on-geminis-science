@@ -95,7 +95,7 @@ export default function App() {
     if (id === 'Cockpit_Doors') setApachePreset('cockpit');
     else if (id === 'Cannon_Track') setApachePreset('sensors');
     else if (id === 'Rotor_Idle' || id === 'Rotor_Start' || id === 'Rotor_Flight') setApachePreset('threeQuarter');
-    else if (id === 'Landing_Gear') setApachePreset('side');
+    else if (id === 'Landing_Gear_Suspension') setApachePreset('side');
   }, []);
 
   const handleAbramsAnimChange = useCallback((id: AbramsAnimationId) => {

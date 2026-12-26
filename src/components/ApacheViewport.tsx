@@ -475,6 +475,9 @@ export const ApacheViewport = forwardRef<ApacheViewportHandle, ApacheViewportPro
       for (const n of resetNames) {
         apache.root.getObjectByName(n)?.rotation.set(0, 0, 0);
       }
+      for (const sn of ['Main_Shock_R_Pivot', 'Main_Shock_L_Pivot', 'Tail_Shock_Pivot']) {
+        apache.root.getObjectByName(sn)?.position.set(0, 0, 0);
+      }
       requestRenderRef.current();
       return;
     }

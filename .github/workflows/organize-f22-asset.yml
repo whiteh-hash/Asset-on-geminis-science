@@ -1,0 +1,66 @@
+name: Organize animated F-22 asset
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/organize-f22-asset.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  organize:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate animated GLB and copy into category folder
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const source = 'public/models/f22-raptor-game-ready.glb';
+          const target = 'assets/aircraft/f22-raptor/model.glb';
+          if (!fs.existsSync(source)) throw new Error('Source GLB not found: ' + source);
+          const b = fs.readFileSync(source);
+          if (b.length < 20 || b.readUInt32LE(0) !== 0x46546c67 || b.readUInt32LE(4) !== 2 || b.readUInt32LE(8) !== b.length) {
+            throw new Error('Invalid GLB 2.0 header or file length');
+          }
+          let offset = 12;
+          let gltf = null;
+          while (offset + 8 <= b.length) {
+            const length = b.readUInt32LE(offset);
+            const type = b.readUInt32LE(offset + 4);
+            const start = offset + 8;
+            const end = start + length;
+            if (end > b.length) throw new Error('Invalid GLB chunk length');
+            if (type === 0x4e4f534a) gltf = JSON.parse(b.subarray(start, end).toString('utf8').trim());
+            offset = end;
+          }
+          if (!gltf) throw new Error('GLB JSON chunk missing');
+          const names = (gltf.animations || []).map(a => a.name);
+          const required = ['Vuelo', 'Maniobra', 'Ciclo_Cabina', 'Ciclo_Bahias', 'Ciclo_Tren', 'Toberas_Vector'];
+          const missing = required.filter(name => !names.includes(name));
+          if (missing.length) throw new Error('Missing expected animation clips: ' + missing.join(', '));
+          fs.mkdirSync(path.dirname(target), { recursive: true });
+          fs.copyFileSync(source, target);
+          const copied = fs.readFileSync(target);
+          if (copied.length !== b.length || !copied.equals(b)) throw new Error('Copied GLB does not match source');
+          console.log('Validated GLB 2.0:', b.length, 'bytes');
+          console.log('Animation clips:', names.join(', '));
+          console.log('Copied to:', target);
+          NODE
+
+      - name: Commit categorized asset
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/aircraft/f22-raptor/model.glb
+          if git diff --cached --quiet; then
+            echo "Categorized GLB already up to date."
+          else
+            git commit -m "assets: add animated F-22 GLB to aircraft category"
+            git push
+          fi
